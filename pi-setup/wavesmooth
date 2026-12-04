@@ -1,0 +1,12 @@
+#!/bin/sh
+# wavesmooth               show the current settings
+# wavesmooth KEY VALUE     change one, e.g.  wavesmooth release_ms 120
+f="$HOME/.mixxx/pioneered-waveform.ini"
+if [ $# -eq 2 ]; then
+    if grep -q "^$1=" "$f"; then
+        sed -i "s|^$1=.*|$1=$2|" "$f"
+    else
+        echo "$1=$2" >> "$f"
+    fi
+fi
+grep -v '^;' "$f"

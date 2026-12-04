@@ -1,0 +1,48 @@
+#!/usr/bin/python3
+"""knobtest -- record the HEADPHONES MIXING knob in three guided tests and show what
+the board sent next to what Mixxx set its headphone mix to."""
+import os, pty, re, select, subprocess, time
+LOG = os.path.expanduser('~/.mixxx/mixxx.log')
+TESTS = [("TEST 1: start fully LEFT, then turn up (clockwise) a few degrees", 8),
+         ("TEST 2: start at CENTER, go left a few degrees, then right past center a few degrees", 10),
+         ("TEST 3: start fully RIGHT, then turn left a few degrees", 8)]
+
+def run(label, secs):
+    input("\n%s\n  Set the knob to the start, press Enter, then move it (%d s)..." % (label, secs))
+    master, slave = pty.openpty()
+    p = subprocess.Popen(['aseqdump', '-p', 'Virtual Raw MIDI 5-1'], stdout=slave, stderr=subprocess.DEVNULL)
+    os.close(slave)
+    logpos = os.path.getsize(LOG)
+    msb, values, buf = None, [], b''
+    end = time.time() + secs
+    while time.time() < end:
+        if select.select([master], [], [], 0.2)[0]:
+            try:
+                buf += os.read(master, 4096)
+            except OSError:
+                break
+            *lines, buf = buf.split(b'\n')
+            for line in lines:
+                m = re.search(rb'controller (12|44), value (\d+)', line)
+                if m:
+                    cc, v = int(m.group(1)), int(m.group(2))
+                    if cc == 12:
+                        msb = v
+                    elif msb is not None:
+                        values.append((msb << 7) | v)
+    p.terminate()
+    if not values:
+        print("  the board sent nothing for the MIXING knob")
+    else:
+        step = max(1, len(values) // 10)
+        path = values[::step] + ([values[-1]] if values[-1] != values[::step][-1] else [])
+        print("  board sent (knob position -> headphone mix it should give):")
+        print("    " + "  ".join("%3.0f%%->%+.2f" % (v / 163.83, v / 16383 * 2 - 1) for v in path))
+    with open(LOG, errors='replace') as fh:
+        fh.seek(logpos)
+        mixxx = re.findall(r'headMix (-?[0-9.]+)', fh.read())
+    print("  Mixxx set its headphone mix to: " + (" ".join(mixxx) if mixxx else "(no change logged)"))
+
+for label, secs in TESTS:
+    run(label, secs)
+print()

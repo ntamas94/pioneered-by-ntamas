@@ -197,31 +197,9 @@
              itself, so check it again after a Mixxx upgrade. -->
         <AxesColor>#00000000</AxesColor>
         <SignalColor>#1d6fe0</SignalColor>
-        <!-- rekordbox's own 3Band colours, read out of rekordbox.exe rather than off
-             a screenshot: #0055E1 low, #FFA600 mid, #FFFFFF high, and one hand-
-             written colour for each region where two or three of the bars overlap.
-             rekordbox draws a bar per band about the centre line and paints them
-             largest first; Mixxx's filtered renderer paints low, mid, high in that
-             fixed order, and since the high band is the tallest in under 3% of
-             columns the two put the same rings in the same places. So the plain
-             triple takes the region colours, not the band colours: the rim where
-             only the bass reaches, the ring where bass and mid overlap, the core
-             where all three do. Pixel-exact on 78.8% of columns, measured.
-             The RGB triple is the same three, for the stacked renderer that reads
-             it. Signal3Band* below is the band-per-band set, for the mixer the
-             pioneered4 build moves into the skin: that one adds without dividing by
-             the largest component, which is what keeps rekordbox's quiet passages
-             dark and lets its loud ones reach white. Todays build ignores it. -->
-        <SignalLowColor>#0055e1</SignalLowColor>
-        <SignalMidColor>#b4690a</SignalMidColor>
-        <SignalHighColor>#f5ebd7</SignalHighColor>
-        <SignalRGBLowColor>#0055e1</SignalRGBLowColor>
-        <SignalRGBMidColor>#b4690a</SignalRGBMidColor>
-        <SignalRGBHighColor>#f5ebd7</SignalRGBHighColor>
-        <Signal3BandLowColor>#0055e1</Signal3BandLowColor>
-        <Signal3BandMidColor>#ffa600</Signal3BandMidColor>
-        <Signal3BandHighColor>#ffffff</Signal3BandHighColor>
-        <Signal3BandMix>additive</Signal3BandMix>
+        <SignalLowColor>#1d6fe0</SignalLowColor>
+        <SignalMidColor>#f09a28</SignalMidColor>
+        <SignalHighColor>#f5ead6</SignalHighColor>
         <Mark>
           <Control>cue_point</Control>
           <Text>CUE</Text>

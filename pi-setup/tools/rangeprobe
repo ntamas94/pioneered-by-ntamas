@@ -1,0 +1,8 @@
+#!/bin/sh
+# rangeprobe -- set each unused byte of the jog-screen record in turn; watch jog 1
+f=/dev/shm/djbox-keyprobe.json
+n=0
+for byte in 19 20 34 35 36 37 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54; do
+    n=$((n+1)); echo "{\"set\": {\"$byte\": 16}}" > "$f"; echo "step $n: byte $byte"; sleep 3
+done
+rm -f "$f"; echo "done - back to normal"

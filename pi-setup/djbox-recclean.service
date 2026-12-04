@@ -1,0 +1,7 @@
+[Unit]
+Description=Pi DJ box: remove recordings shorter than 30 s
+
+[Service]
+Type=oneshot
+User=dj
+ExecStart=/usr/local/bin/rec-clean

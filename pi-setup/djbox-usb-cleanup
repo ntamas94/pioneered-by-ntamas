@@ -1,0 +1,35 @@
+#!/usr/bin/python3
+"""Clear dead USB mounts under /media/dj, so a stick always comes back at its own name.
+
+Shutting down, or pulling a stick while something has files open on it, leaves
+its mount folder behind, and the next mount becomes NAME1, NAME2 ... Run at
+boot before the automounter and whenever a USB disk is removed: lazily
+unmounts any mount whose device is gone, and removes empty folders nothing is
+mounted on (fstab mount points are left alone).
+"""
+import os
+import subprocess
+import syslog
+
+BASE = '/media/dj'
+syslog.openlog('djbox-usb-cleanup')
+keep = set()
+for line in open('/etc/fstab'):
+    parts = line.split()
+    if len(parts) > 1 and not parts[0].startswith('#'):
+        keep.add(parts[1])
+for line in open('/proc/mounts'):
+    dev, target = line.split()[:2]
+    target = target.replace('\\040', ' ')
+    if target.startswith(BASE + '/') and dev.startswith('/dev/') and not os.path.exists(dev):
+        subprocess.run(['umount', '-l', target])
+        syslog.syslog('unmounted dead %s (%s)' % (target, dev))
+for name in os.listdir(BASE):
+    path = os.path.join(BASE, name)
+    if path in keep or not os.path.isdir(path) or os.path.ismount(path):
+        continue
+    try:
+        os.rmdir(path)
+        syslog.syslog('removed leftover %s' % path)
+    except OSError:
+        pass

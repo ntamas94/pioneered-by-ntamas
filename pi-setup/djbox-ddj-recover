@@ -1,0 +1,36 @@
+#!/bin/sh
+# djbox-ddj-recover -- run when the DDJ (re)appears on USB. Waits until it has
+# stayed connected for 5 s, then watches for up to 2 minutes: once Mixxx has been
+# up 25 s it must be sending the DDJ audio; if not, the sound settings are put
+# back if Mixxx lost the DDJ from them, and Mixxx is restarted. The bridge then
+# unlocks the jog screens as soon as the audio runs.
+log() { logger -t djbox-ddj-recover "$*"; }
+ddj_card() { awk '/DDJ1000/ {print $1; exit}' /proc/asound/cards; }
+sc=/home/dj/.mixxx/soundconfig.xml
+stable=0
+for i in $(seq 1 120); do
+    if [ -n "$(ddj_card)" ]; then stable=$((stable + 1)); else stable=0; fi
+    [ "$stable" -ge 10 ] && break
+    sleep 0.5
+done
+[ "$stable" -ge 10 ] || { log "DDJ never stayed connected - check its USB cable"; exit 0; }
+for i in $(seq 1 24); do
+    sleep 5
+    card=$(ddj_card)
+    [ -n "$card" ] || { log "DDJ went away again"; exit 0; }
+    if grep -q RUNNING "/proc/asound/card$card/pcm0p/sub0/status" 2>/dev/null; then
+        log "DDJ connected and Mixxx is sending it audio"
+        exit 0
+    fi
+    up=$(ps -o etimes= -C mixxx | head -n 1 | tr -d ' ')
+    { [ -n "$up" ] && [ "$up" -ge 25 ]; } || continue
+    if ! grep -q '<SoundDevice' "$sc" && [ -f "$sc.good" ]; then
+        cp "$sc.good" "$sc" && chown dj:dj "$sc"
+        log "Mixxx had lost the DDJ from its sound settings - put them back"
+    fi
+    log "Mixxx is not sending the DDJ audio - restarting Mixxx"
+    pkill -KILL -x mixxx
+    systemctl is-active --quiet djbox-ddj-bridge || systemctl start djbox-ddj-bridge
+    exit 0
+done
+log "Mixxx did not come up within 2 minutes"

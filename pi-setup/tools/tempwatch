@@ -1,0 +1,14 @@
+#!/bin/bash
+# tempwatch [seconds]   live Pi temperature, with the lowest and highest seen
+interval=${1:-5}
+lo=9999; hi=0
+while true; do
+    t=$(vcgencmd measure_temp | grep -o -E '[0-9]+\.[0-9]')
+    n=${t/./}
+    (( n < lo )) && lo=$n
+    (( n > hi )) && hi=$n
+    thr=$(vcgencmd get_throttled | cut -d= -f2)
+    printf '\r%s  now %sC  low %s.%sC  high %s.%sC  throttled=%s   ' \
+        "$(date +%H:%M:%S)" "$t" "${lo%?}" "${lo: -1}" "${hi%?}" "${hi: -1}" "$thr"
+    sleep "$interval"
+done

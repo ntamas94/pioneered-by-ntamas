@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+"""DJ box power menu, opened by holding the Mixxx version badge for three seconds.
+
+Shut down / Restart (reboots the Pi) / Preferences / Unlock jog wheels / Cancel.
+Restart saves a freeze snapshot first -- it is what gets pressed after a hang.
+Shut down and Restart stop the decks and quit Mixxx properly, so what Mixxx
+only saves on exit is saved, before powering off or rebooting.
+"""
+import fcntl
+import subprocess
+import sys
+import time
+import tkinter as tk
+
+BG = "#10121a"
+
+
+def run(*cmd):
+    return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def mixxx_running():
+    return run("pgrep", "-x", "mixxx").returncode == 0
+
+
+def stop_decks():
+    # Time-Clamp takes play for decks 1-4 on CC 0x11-0x14 of VirMIDI 5-0;
+    # a value of 0 stops a deck and never starts one.
+    out = subprocess.run(["aseqdump", "-l"], capture_output=True, text=True).stdout
+    port = next((l.split()[0] for l in out.splitlines() if "VirMIDI 5-0" in l), None)
+    if port:
+        for cc in ("11", "12", "13", "14"):
+            run("aseqsend", "-p", port, "B0", cc, "00")
+
+
+def quit_mixxx():
+    if not mixxx_running():
+        return
+    stop_decks()
+    time.sleep(0.5)
+    if run("xdotool", "search", "--onlyvisible", "--class", "mixxx",
+           "windowactivate", "--sync", "key", "--clearmodifiers", "ctrl+q").returncode != 0:
+        run("xdotool", "key", "ctrl+q")
+    run("xdotool", "keyup", "Control_L", "Control_R", "q")  # never leave Ctrl+Q held down
+    for _ in range(60):  # up to 30 s to save and close; a frozen Mixxx won't
+        if not mixxx_running():
+            return
+        time.sleep(0.5)
+
+
+def choose(action):
+    root.destroy()
+    if action == "poweroff":
+        quit_mixxx()
+        run("sudo", "-n", "/usr/bin/systemctl", "poweroff")
+    elif action == "reboot":
+        run("sudo", "-n", "/usr/local/bin/djbox-snapshot", "restart from the power menu")
+        quit_mixxx()
+        run("sudo", "-n", "/usr/bin/systemctl", "reboot")
+    elif action == "prefs":
+        run("xdotool", "search", "--onlyvisible", "--class", "mixxx",
+            "windowactivate", "--sync", "key", "--clearmodifiers", "ctrl+p")
+    elif action == "jogfix":
+        run("sudo", "-n", "/usr/local/bin/jogfix")
+
+
+lock = open("/tmp/djbox-power-menu.lock", "w")
+try:
+    fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)  # a menu is already open
+
+root = tk.Tk()
+root.title("DJ box")
+try:
+    root.attributes("-type", "dialog")
+except tk.TclError:
+    pass
+root.attributes("-topmost", True)
+root.configure(bg=BG)
+frame = tk.Frame(root, bg=BG, padx=36, pady=28)
+frame.pack()
+tk.Label(frame, text="DJ box", fg="#c8d0e0", bg=BG, font=("DejaVu Sans", 22, "bold")).pack(pady=(0, 18))
+for label, action, colour in (("Shut down", "poweroff", "#7a2b2b"),
+                              ("Restart", "reboot", "#2b4f7a"),
+                              ("Preferences", "prefs", "#2f3445"),
+                              ("Unlock jog wheels", "jogfix", "#2f3445"),
+                              ("Cancel", None, "#1c2030")):
+    tk.Button(frame, text=label, width=18, height=2, font=("DejaVu Sans", 20, "bold"),
+              fg="white", bg=colour, activeforeground="white", activebackground=colour,
+              relief="flat", bd=0, highlightthickness=0,
+              command=(lambda a=action: choose(a)) if action else root.destroy).pack(pady=7, fill="x")
+root.update_idletasks()
+w, h = root.winfo_width(), root.winfo_height()
+root.geometry("+%d+%d" % ((root.winfo_screenwidth() - w) // 2, (root.winfo_screenheight() - h) // 2))
+root.after(30000, root.destroy)
+root.mainloop()

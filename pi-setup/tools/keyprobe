@@ -1,0 +1,9 @@
+#!/bin/sh
+# keyprobe -- try key codes on the jog screens; watch deck 1 while it plays
+f=/dev/shm/djbox-keyprobe.json
+n=0
+step() { n=$((n+1)); echo "$1" > "$f"; echo "step $n: $2"; sleep 3; }
+step '{"add60": 0}' "normal"
+for a in 24 48 64 128; do step "{\"add60\": $a}" "key +$a"; done
+for x in 1 2 4 8 16 32 64 128; do step "{\"xor61\": $x}" "flag $x"; done
+rm -f "$f"; echo "done - back to normal"

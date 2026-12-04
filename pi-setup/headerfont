@@ -1,0 +1,7 @@
+#!/bin/sh
+# headerfont SIZE -- library column header text size in points, then restart Mixxx
+f=$(grep -l 'djbox-headerfont' "$HOME"/.mixxx/skins/Pioneered_by_ntamas/*.qss | head -1)
+[ -n "$f" ] && [ -n "$1" ] || { echo "usage: headerfont SIZE"; exit 1; }
+sed -i "/djbox-headerfont-begin/,/djbox-headerfont-end/ s/font-size: *[0-9]*pt/font-size: ${1}pt/" "$f"
+echo "header text: ${1}pt"
+mixxx-restart

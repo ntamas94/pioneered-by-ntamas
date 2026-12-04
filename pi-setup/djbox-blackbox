@@ -1,0 +1,21 @@
+#!/bin/sh
+# djbox-blackbox -- every 15 s check Mixxx; every 5 min log a heartbeat line; if the
+# music stops while Mixxx is running, save a snapshot once.
+log=/var/log/djbox/blackbox.log
+n=0; stopped=0
+while true; do
+    sleep 15; n=$((n + 1))
+    pid=$(pgrep -x mixxx | head -n 1)
+    card=$(awk '/DDJ1000/ {print $1; exit}' /proc/asound/cards)
+    state=$(head -n 1 /proc/asound/card$card/pcm0p/sub0/status 2>/dev/null | awk '{print $2}')
+    up=$( [ -n "$pid" ] && ps -o etimes= -p "$pid" | tr -d ' ' )
+    if [ $((n % 20)) -eq 0 ]; then
+        echo "$(date '+%F %T') mixxx=${pid:-none} up=${up:-0}s audio=${state:-closed} rss=$( [ -n "$pid" ] && awk '/VmRSS/ {print $2}' /proc/$pid/status )kB cpu=$( [ -n "$pid" ] && ps -o %cpu= -p $pid | tr -d ' ')% $(vcgencmd measure_temp) $(vcgencmd get_throttled) usbdrops=$(dmesg | grep -c 'USB disconnect')" >> "$log"
+    fi
+    if [ -n "$pid" ] && [ "${up:-0}" -gt 90 ] && [ "$state" != "RUNNING" ]; then
+        [ "$stopped" -eq 0 ] && { echo "$(date '+%F %T') audio stopped - snapshot" >> "$log"; /usr/local/bin/djbox-snapshot "audio stopped" >> "$log"; }
+        stopped=1
+    else
+        stopped=0
+    fi
+done

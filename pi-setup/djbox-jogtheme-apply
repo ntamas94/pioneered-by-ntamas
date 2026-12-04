@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""djbox-jogtheme-apply key=value ... -- set the jog waveform theme, rebuild, restart the bridge.
+Run by the Pioneered preferences page."""
+import json, os, re, subprocess, sys
+PATH = "/etc/djbox-jog-theme.json"
+NUMBERS = {"band_gain", "high_bias", "lift"}
+COLOURS = {"low", "mid", "high"}
+try:
+    theme = json.load(open(PATH))
+except (OSError, ValueError):
+    theme = {}
+wave = theme.setdefault("waveform", {})
+for arg in sys.argv[1:]:
+    key, _, value = arg.partition("=")
+    if key in NUMBERS:
+        try:
+            wave[key] = float(value)
+        except ValueError:
+            pass
+    elif key in COLOURS and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        wave[key] = value
+    elif key == "style" and value in ("3band", "rgb", "density"):
+        wave[key] = value
+json.dump(theme, open(PATH, "w"), indent=2)
+for name in os.listdir("/var/cache/djbox-art"):
+    try:
+        os.remove(os.path.join("/var/cache/djbox-art", name))
+    except OSError:
+        pass
+subprocess.run(["systemctl", "restart", "djbox-ddj-bridge"])

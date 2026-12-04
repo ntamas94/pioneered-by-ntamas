@@ -1417,33 +1417,229 @@ WLabel {
   font-weight: bold;
 }
 
-#TopStatusCpuUnit {
-  color: #5f6c7f;
-  font-size: 16px;
-  font-weight: bold;
+/* djbox-headerfont-begin: change with "headerfont SIZE" */
+WTrackTableViewHeader,
+WTrackTableViewHeader::section,
+#LibraryWrapper WTrackTableViewHeader::section {
+  font-size: 15pt;
+}
+/* djbox-headerfont-end */
+
+
+/* Pioneered: lane gap -- a thin dark gap between the decks' waveform lanes, as on
+   the XDJ-AZ, so one deck's bottom beat ticks never meet the next deck's top ones. */
+#Waveform_Channel1,
+#Waveform_Channel2,
+#Waveform_Channel3,
+#Waveform_Channel4 {
+  margin-bottom: 6px;
 }
 
-#TopStatusLoadUnit {
-  color: #5f6c7f;
-  font-size: 16px;
+/* Pioneered: REC button in the top bar -- red while recording. */
+#RecButton {
+  background-color: #2a2f3c;
+  color: #cfd6e6;
   font-weight: bold;
+  font-size: 22px;
+  border: none;
+  border-radius: 6px;
+  margin: 6px;
 }
+#RecButton[displayValue="1"] {
+  background-color: #d0202a;
+  color: #ffffff;
+}
+#DeckModeGroup #RecButton { background-color: transparent; color: #4f6b85; font-family: "DejaVu Sans Mono"; font-size: 26px; font-weight: normal; border-radius: 0px; margin: 0px; border-right: 1px solid #4f6b85; }
+#DeckModeGroup #RecButton[displayValue="1"] { background-color: #d0202a; color: #ffffff; margin: 8px; border-radius: 6px; border-right: none; }
 
-/* load % unit spacing: no trailing padding on the number */
-#TopStatusLoad { padding-right: 0px; }
-#TopStatusLoadUnit, #TopStatusCpuUnit { padding-left: 1px; }
 
-#TopStatusAudioBtn {
-  font-family: "DejaVu Sans";
-  font-size: 11px;
+/* ---- Pioneered: CDJ-2000NXS screens ---- */
+#NXS_Container { background-color: #000000; }
+#NXS_Side { margin: 0px 3px; }
+#NXS_Screen { background-color: #03050a; border: 1px solid #22324f; }
+#NXS_TitleBar { background-color: #1a58c9; }
+#NXS_Note, #NXS_Title, #NXS_Key { color: #ffffff; font-size: 24px; font-weight: bold; padding: 0px 10px; background-color: transparent; }
+#NXS_InfoRow { background-color: #0b1220; border-bottom: 1px solid #22324f; }
+#NXS_Caption { color: #8fa6cc; font-size: 15px; padding: 0px 6px; }
+#NXS_Loop, #NXS_Jump { color: #ffffff; font-size: 20px; padding: 0px 14px 0px 0px; }
+#NXS_Strip { background-color: #03050a; border-top: 1px solid #22324f; }
+#NXS_PlayerNum { color: #ffffff; font-size: 42px; font-weight: bold; padding: 0px 8px; }
+#NXS_TrackNo { color: #ffffff; font-size: 36px; padding: 0px 8px; }
+#NXS_Time { color: #ffffff; font-size: 52px; padding: 0px 8px; }
+#NXS_Tempo { color: #ffffff; font-size: 38px; padding: 0px 4px; }
+#NXS_Bpm { color: #ffffff; font-size: 40px; border: 2px solid #8fa6cc; padding: 0px 10px; }
+#NXS_LampOn { color: #ffffff; background-color: #c8241d; font-size: 14px; padding: 1px 5px; margin: 2px; }
+#NXS_LampOff { color: #4a5874; border: 1px solid #2c3a56; font-size: 14px; padding: 1px 5px; margin: 2px; }
+#NXS_Bottom { background-color: #03050a; border-top: 1px solid #22324f; }
+#NXS_Range { color: #ffffff; font-size: 18px; padding: 0px 8px; }
+
+
+/* Pioneered: one view button (BROWSE / WAVEFORM) and the centred top bar */
+#DeckModeGroup #TabButtonView,
+#DeckModeGroup #TabButtonView[value="0"],
+#DeckModeGroup #TabButtonView[value="1"] { color: #4f6b85; }
+#TopLeft, #TopRight, #TopFill { background-color: transparent; border: 0; }
+
+#NXS_RangePm, #NXS_RangeNum { color: #ffffff; font-size: 18px; padding: 0px 2px; }
+
+#NXS_TimeDigit, #NXS_TimeSep { color: #ffffff; font-family: "DejaVu Sans Mono"; font-size: 54px; padding: 0px; }
+#NXS_TimeSepMs, #NXS_TimeMs { color: #ffffff; font-family: "DejaVu Sans Mono"; font-size: 36px; padding: 0px; padding-top: 14px; }
+#NXS_MasterRef { color: #8fa6cc; font-size: 15px; padding: 0px 4px 0px 12px; }
+#NXS_MasterRefNum { color: #ffffff; font-size: 18px; border: 1px solid #8fa6cc; padding: 0px 6px; }
+#NXS_Phase { margin: 0px 10px; }
+#NXS_Bars { color: #f0a028; font-size: 22px; padding: 0px 2px 0px 8px; }
+#NXS_BarsLabel { color: #f0a028; font-size: 14px; padding: 0px 10px 0px 2px; }
+
+
+/* ==== Pioneered: one look for the whole top row (kept last on purpose) ==== */
+#TabControls #DeckModeGroup #RecButton,
+#TabControls #DeckModeGroup #TabButtonView,
+#TabControls #DeckModeGroup #CdjModeBtn,
+#TabControls #DeckModeGroup #DeckModeBtn2,
+#TabControls #DeckModeGroup #DeckModeBtn24,
+#TabControls #DeckModeGroup #DeckModeBtn4,
+#TabControls #DeckModeGroup #RecButton[value="0"],
+#TabControls #DeckModeGroup #TabButtonView[value="0"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="0"],
+#TabControls #DeckModeGroup #DeckModeBtn2[value="0"],
+#TabControls #DeckModeGroup #DeckModeBtn24[value="0"],
+#TabControls #DeckModeGroup #DeckModeBtn4[value="0"],
+#TabControls #DeckModeGroup #RecButton[value="1"],
+#TabControls #DeckModeGroup #TabButtonView[value="1"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="1"],
+#TabControls #DeckModeGroup #DeckModeBtn2[value="1"],
+#TabControls #DeckModeGroup #DeckModeBtn24[value="1"],
+#TabControls #DeckModeGroup #DeckModeBtn4[value="1"],
+#TabControls #DeckModeGroup #RecButton[value="2"],
+#TabControls #DeckModeGroup #TabButtonView[value="2"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="2"],
+#TabControls #DeckModeGroup #DeckModeBtn2[value="2"],
+#TabControls #DeckModeGroup #DeckModeBtn24[value="2"],
+#TabControls #DeckModeGroup #DeckModeBtn4[value="2"] {
+  font-family: "DejaVu Sans Mono";
+  font-size: 24px;
   font-weight: bold;
-  color: #8a96a8;
-  background: transparent;
-  border: 1px solid #2a3a55;
-  border-radius: 3px;
-  margin-left: 8px;
-  padding: 0 4px;
+  letter-spacing: 0px;
+  color: #4f6b85;
+  background-color: transparent;
+  border: 0;
+  border-right: 1px solid #2e4257;
+  border-radius: 0px;
+  margin: 0px;
+  padding: 0px 16px;
+  min-height: 76px;
+  max-height: 76px;
 }
+#TabControls #DeckModeGroup #DeckModeBtn2[value="1"],
+#TabControls #DeckModeGroup #DeckModeBtn24[value="1"],
+#TabControls #DeckModeGroup #DeckModeBtn4[value="1"],
+#TabControls #DeckModeGroup #CdjModeBtn,
+#TabControls #DeckModeGroup #CdjModeBtn[value="0"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="1"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="2"] { color: #ffffff; }
+#TabControls #DeckModeGroup #RecButton[displayValue="1"] {
+  background-color: #d0202a; color: #ffffff; border: 0; border-radius: 6px; margin: 8px;
+}
+#TabControls #DeckModeGroup #SingleContinueHit,
+#TabControls #DeckModeGroup #SingleContinueHit[value="0"],
+#TabControls #DeckModeGroup #SingleContinueHit[value="1"] { background-color: transparent; border: 0; }
+#TabControls #DeckModeGroup #ScSingle,
+#TabControls #DeckModeGroup #ScSep,
+#TabControls #DeckModeGroup #ScContinue {
+  font-family: "DejaVu Sans Mono"; font-size: 24px; font-weight: bold; letter-spacing: 0px;
+  color: #4f6b85; background-color: transparent; padding: 0px 6px;
+}
+#TabControls #DeckModeGroup #ScSingle[highlight="1"],
+#TabControls #DeckModeGroup #ScContinue[highlight="1"] { color: #ffffff; }
+
+/* CDJ-2000 screens: sizes that fit half the display */
+#NXS_Note, #NXS_Title, #NXS_Key { font-size: 22px; }
+#NXS_Caption { font-size: 14px; }
+#NXS_PlayerNum { font-size: 36px; padding: 0px 6px; }
+#NXS_TrackNo { font-size: 30px; padding: 0px 6px; }
+#NXS_TimeDigit, #NXS_TimeSep { font-size: 46px; }
+#NXS_TimeSepMs, #NXS_TimeMs { font-size: 30px; padding-top: 12px; }
+#NXS_Tempo { font-size: 32px; padding: 0px 2px; }
+#NXS_Bpm { font-size: 34px; padding: 0px 8px; }
+#NXS_LampOn, #NXS_LampOff { font-size: 13px; padding: 1px 4px; }
+#NXS_Range, #NXS_RangePm, #NXS_RangeNum { font-size: 16px; }
+
+/* CDJ-2000 screens: time digits packed like the NXS2 */
+#NXS_TimeDigit, #NXS_TimeSep, #NXS_TimeMs, #NXS_TimeSepMs { padding-left: 0px; padding-right: 0px; margin: 0px; min-width: 0px; }
+#NXS_TimeDigit, #NXS_TimeSep { max-width: 30px; }
+#NXS_TimeMs, #NXS_TimeSepMs { max-width: 20px; }
+
+
+/* ==== Pioneered: top row spacing (kept last on purpose) ==== */
+#TabControls #RecButton,
+#TabControls #RecButton[value="0"],
+#TabControls #RecButton[value="1"],
+#TabControls #TabButtonView,
+#TabControls #TabButtonView[value="0"],
+#TabControls #TabButtonView[value="1"] {
+  font-family: "DejaVu Sans Mono";
+  font-size: 24px;
+  font-weight: bold;
+  letter-spacing: 0px;
+  color: #4f6b85;
+  background-color: transparent;
+  border: 0;
+  border-left: 1px solid #2e4257;
+  border-right: 1px solid #2e4257;
+  border-radius: 0px;
+  margin: 0px;
+  padding: 0px 16px;
+  min-height: 76px;
+  max-height: 76px;
+}
+#TabControls #RecButton[displayValue="1"] {
+  background-color: #d0202a; color: #ffffff; border: 0; border-radius: 6px; margin: 8px;
+}
+#TabControls #DeckModeGroup #CdjModeBtn,
+#TabControls #DeckModeGroup #CdjModeBtn[value="0"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="1"],
+#TabControls #DeckModeGroup #CdjModeBtn[value="2"] { border-left: 1px solid #2e4257; }
+#TabControls #SingleContinueGroup { border-left: 1px solid #2e4257; border-right: 1px solid #2e4257; }
+#TabControls #SingleContinueHit,
+#TabControls #SingleContinueHit[value="0"],
+#TabControls #SingleContinueHit[value="1"] { background-color: transparent; border: 0; }
+#TabControls #ScSingle, #TabControls #ScSep, #TabControls #ScContinue {
+  font-family: "DejaVu Sans Mono"; font-size: 24px; font-weight: bold; letter-spacing: 0px;
+  color: #4f6b85; background-color: transparent; padding: 0px 6px;
+}
+#TabControls #ScSingle[highlight="1"], #TabControls #ScContinue[highlight="1"] { color: #ffffff; }
+
+/* CDJ-2000 screens: two-row phase meter, NXS2 colours */
+#NXS_RefTag, #NXS_RefNum, #NXS_RefBars, #NXS_RefBarsLabel { color: #f08a24; }
+#NXS_OwnTag, #NXS_OwnNum, #NXS_OwnBars, #NXS_OwnBarsLabel { color: #1e9bff; }
+#NXS_RefTag, #NXS_OwnTag { font-size: 13px; padding: 0px 4px 0px 10px; }
+#NXS_RefNum, #NXS_OwnNum { font-size: 16px; font-weight: bold; padding: 0px 4px; }
+#NXS_RefBars, #NXS_OwnBars { font-size: 22px; padding: 0px 2px 0px 8px; }
+#NXS_RefBarsLabel, #NXS_OwnBarsLabel { font-size: 12px; }
+#NXS_Ruler { margin: 0px 8px; }
+
+/* top row: BROWSE without its own bars; a fixed-width clock, so the row
+   centres on the area from the left edge to the end of the CPU readout */
+#TabControls #TabButtonView,
+#TabControls #TabButtonView[value="0"],
+#TabControls #TabButtonView[value="1"] { border-left: 0; border-right: 0; }
+#TabControls #TopStatusClock { min-width: 240px; max-width: 240px; }
+
+/* CDJ-2000 screens: phase meter as two scrolling beat-grid strips */
+#NXS_GridStrip, #NXS_Grid { background-color: #05070c; margin: 0px; padding: 0px; border: 0; }
+#NXS_GridHead, #NXS_GridFill { background-color: transparent; margin: 0px; padding: 0px; border: 0; }
+#NXS_GridLine { background-color: #ffffff; margin: 0px; padding: 0px; border: 0; }
+
+/* CDJ-2000 screens: BPM beside each phase strip */
+#NXS_RefBpm, #NXS_RefBpmLabel { color: #f08a24; }
+#NXS_OwnBpm, #NXS_OwnBpmLabel { color: #1e9bff; }
+#NXS_RefBpm, #NXS_OwnBpm { font-size: 22px; padding: 0px 2px 0px 8px; }
+#NXS_RefBpmLabel, #NXS_OwnBpmLabel { font-size: 12px; }
+
+#NXS_Gap { background-color: #03050a; border: 0; margin: 0px; padding: 0px; }
+
+/* CDJ-2000 screens: room for the millisecond digits */
+#NXS_TimeMs, #NXS_TimeSepMs { max-width: 26px; }
 #TopStatusAudioBtn:pressed { color: #ffffff; border-color: #f5a623; }
 
 #TopStatusAudioBtn { margin-left: 6px; padding: 0 2px; min-width: 40px; }

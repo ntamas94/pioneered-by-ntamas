@@ -1,0 +1,44 @@
+#!/bin/sh
+# mixxx-session: runs Mixxx for the touchscreen session and keeps it running.
+# Before each start it keeps a copy of a good settings file, and puts it back
+# if the file is ever found empty or damaged. If the installed Mixxx crashes
+# three times in a row within two minutes of starting, it runs the last
+# program that worked (~/build/mixxx-good) until a new one is installed.
+cfg="$HOME/.mixxx/mixxx.cfg"
+good="$HOME/build/mixxx-good"
+crashes=0
+bad=""
+while true; do
+    if grep -q '^ResizableSkin' "$cfg"; then
+        cp "$cfg" "$cfg.last-good"
+    elif [ -s "$cfg.last-good" ]; then
+        cp "$cfg.last-good" "$cfg"
+    fi
+    if [ "$crashes" -ge 3 ]; then
+        bad=$(stat -c %Y /usr/local/bin/mixxx)
+        crashes=0
+        logger -t mixxx-session "installed Mixxx keeps crashing - running the last good one"
+    fi
+    bin=/usr/local/bin/mixxx
+    if [ -n "$bad" ] && [ "$(stat -c %Y $bin)" = "$bad" ] && [ -x "$good" ]; then
+        bin="$good"
+    fi
+    # Pioneered: Mixxx saves its sound settings without the DDJ if it starts while
+    # the DDJ is off USB; keep a good copy and put it back before each start.
+    sc="$HOME/.mixxx/soundconfig.xml"
+    if grep -q "<SoundDevice" "$sc" 2>/dev/null; then cp "$sc" "$sc.good"; elif [ -f "$sc.good" ]; then cp "$sc.good" "$sc"; fi
+    if [ -f "$HOME/.mixxx-egl" ]; then export QT_XCB_GL_INTEGRATION=xcb_egl; else unset QT_XCB_GL_INTEGRATION; fi
+    start=$(date +%s)
+    "$bin" --fullScreen --resourcePath /usr/local/share/mixxx/ --log-flush-level warning
+    code=$?
+    ran=$(( $(date +%s) - start ))
+    if [ "$code" -gt 128 ] && [ "$code" -ne 137 ] && [ "$ran" -lt 120 ]; then
+        crashes=$((crashes + 1))
+    else
+        crashes=0
+        if [ "$bin" = /usr/local/bin/mixxx ] && [ "$ran" -ge 300 ] && ! cmp -s "$bin" "$good"; then
+            cp "$bin" "$good"
+        fi
+    fi
+    sleep 8
+done

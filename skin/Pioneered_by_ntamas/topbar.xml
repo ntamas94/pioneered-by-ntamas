@@ -9,7 +9,8 @@
         <Layout>horizontal</Layout>
         <SizePolicy>me,me</SizePolicy>
         <Children>
-          <WidgetGroup>
+          <WidgetGroup><ObjectName>TopLeft</ObjectName><Layout>horizontal</Layout><Size>520me,100f</Size><Children>
+<WidgetGroup>
             <ObjectName>MixxxVersionStack</ObjectName>
             <Layout>stacked</Layout>
             <Size>110f,100f</Size>
@@ -80,189 +81,119 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
-          <Template src="skin:tab.xml">
-            <SetVariable name="tab_name">Waveform</SetVariable>
-            <SetVariable name="config_key">overview</SetVariable>
-          </Template>
-          <WidgetGroup>
+          
+          <PushButton>
+            <ObjectName>RecButton</ObjectName>
+            <Size>110f,76f</Size>
+            <NumberStates>2</NumberStates>
+            <LeftClickIsPushButton>true</LeftClickIsPushButton>
+            <State><Number>0</Number><Text>REC</Text></State>
+            <State><Number>1</Number><Text>REC</Text></State>
+            <Connection>
+              <ConfigKey>[Recording],toggle_recording</ConfigKey>
+              <ConnectValueToWidget>false</ConnectValueToWidget>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Recording],status</ConfigKey>
+              <Transform><IsEqual>2</IsEqual></Transform>
+              <ConnectValueFromWidget>false</ConnectValueFromWidget>
+            </Connection>
+          </PushButton>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+          <PushButton>
+            <!-- Pioneered: one view button; it names the view it switches to -->
+            <ObjectName>TabButtonView</ObjectName>
+            <Size>176f,76f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>BROWSE</Text></State>
+            <State><Number>1</Number><Text>WAVEFORM</Text></State>
+            <Connection>
+              <ConfigKey>[Tab],library</ConfigKey>
+            </Connection>
+          </PushButton>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+</Children></WidgetGroup>
+<WidgetGroup>
             <ObjectName>DeckModeGroup</ObjectName>
             <Layout>horizontal</Layout>
             <SizePolicy>max,max</SizePolicy>
             <Children>
-              <!-- The three deck modes. A connection carries one control and a
-                   press sends the same value to every one of them, so a button
-                   that has to leave several flags in a particular combination
-                   needs one connection each, with <Not/> on the ones that have
-                   to land at zero: nothing in a legacy skin fans one value out
-                   to many controls, so the button itself is the fan-out. Each
-                   button raises its own mode flag last, because the last
-                   connection that reads back is the display connection, and
-                   that is what the white highlight in style.qss keys off.
-                   2/4 DECK is the middle setting in the Pioneer sense: all four
-                   decks stay on screen as cards, but only the mixing pair gets
-                   a waveform lane, so those two lanes run full height. -->
-              <PushButton>
-                <ObjectName>DeckModeBtn2</ObjectName>
-                <Size>132f,76f</Size>
-                <NumberStates>1</NumberStates>
-                <State><Number>0</Number><Text>2 DECK</Text></State>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf3</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf4</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smalltop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smallbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_bigtop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_cardbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode24</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode4</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode2</ConfigKey>
-                </Connection>
-              </PushButton>
-              <PushButton>
-                <ObjectName>DeckModeBtn24</ObjectName>
-                <Size>152f,76f</Size>
-                <NumberStates>1</NumberStates>
-                <State><Number>0</Number><Text>2/4 DECK</Text></State>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf3</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf4</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smalltop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smallbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_bigtop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_cardbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode2</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode4</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode24</ConfigKey>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],profile2</ConfigKey>
-                  <BindProperty>visible</BindProperty>
-                  <Transform><Not/></Transform>
-                </Connection>
-              </PushButton>
-              <PushButton>
-                <ObjectName>DeckModeBtn4</ObjectName>
-                <Size>132f,76f</Size>
-                <NumberStates>1</NumberStates>
-                <State><Number>0</Number><Text>4 DECK</Text></State>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf3</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_wf4</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smalltop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_smallbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],card_bigtop</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],show_cardbot</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode2</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode24</ConfigKey>
-                  <ConnectValueToWidget>false</ConnectValueToWidget>
-                  <Transform><Not/></Transform>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],mode4</ConfigKey>
-                </Connection>
-                <Connection>
-                  <ConfigKey>[Pioneered],profile2</ConfigKey>
-                  <BindProperty>visible</BindProperty>
-                  <Transform><Not/></Transform>
-                </Connection>
-              </PushButton>
-            </Children>
+
+
+          <PushButton>
+            <ObjectName>CdjModeBtn</ObjectName>
+            <Size>176f,76f</Size>
+            <NumberStates>3</NumberStates>
+            <State><Number>0</Number><Text>STANDARD</Text></State>
+            <State><Number>1</Number><Text>CDJ-1000</Text></State>
+            <State><Number>2</Number><Text>CDJ-2000</Text></State>
+            <Connection>
+              <ConfigKey>[Pioneered],cdj_mode</ConfigKey>
+            </Connection>
+          </PushButton>
+          <PushButton>
+            <ObjectName>DeckModeBtn2</ObjectName>
+            <Size>132f,76f</Size>
+            <NumberStates>1</NumberStates>
+            <State><Number>0</Number>
+<Text>2 DECK</Text></State>
+            <Connection>
+              <ConfigKey>[Pioneered],mode2</ConfigKey>
+              <ConnectValueToWidget>false</ConnectValueToWidget>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Pioneered],disp2</ConfigKey>
+            </Connection>
+          </PushButton>
+          <PushButton>
+            <ObjectName>DeckModeBtn24</ObjectName>
+            <Size>152f,76f</Size>
+            <NumberStates>1</NumberStates>
+            <State><Number>0</Number><Text>2/4 DECK</Text></State>
+            <Connection>
+              <ConfigKey>[Pioneered],mode24</ConfigKey>
+              <ConnectValueToWidget>false</ConnectValueToWidget>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Pioneered],disp24</ConfigKey>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Pioneered],profile2</ConfigKey>
+              <BindProperty>visible</BindProperty>
+              <Transform><Not/></Transform>
+            </Connection>
+          </PushButton>
+          <PushButton>
+            <ObjectName>DeckModeBtn4</ObjectName>
+            <Size>132f,76f</Size>
+            <NumberStates>1</NumberStates>
+            <State><Number>0</Number><Text>4 DECK</Text></State>
+            <Connection>
+              <ConfigKey>[Pioneered],mode4</ConfigKey>
+              <ConnectValueToWidget>false</ConnectValueToWidget>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Pioneered],disp4</ConfigKey>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Pioneered],profile2</ConfigKey>
+              <BindProperty>visible</BindProperty>
+              <Transform><Not/></Transform>
+            </Connection>
+          </PushButton>
+            
+</Children>
           </WidgetGroup>
-          <Template src="skin:tab.xml">
-            <SetVariable name="tab_name">Browse</SetVariable>
-            <SetVariable name="config_key">library</SetVariable>
-          </Template>
-          <WidgetGroup>
+          <WidgetGroup><ObjectName>TopRight</ObjectName><Layout>horizontal</Layout><Size>760me,100f</Size><Children>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+<WidgetGroup>
             <ObjectName>SingleContinueGroup</ObjectName>
             <Layout>stacked</Layout>
-            <Size>240f,80f</Size>
+            <Size>270f,76f</Size>
             <Children>
               <PushButton>
                 <ObjectName>SingleContinueHit</ObjectName>
-                <Size>240f,80f</Size>
+                <Size>270f,76f</Size>
                 <NumberStates>2</NumberStates>
                 <State><Number>0</Number><Text></Text></State>
                 <State><Number>1</Number><Text></Text></State>
@@ -273,7 +204,7 @@
               <WidgetGroup>
                 <ObjectName>SingleContinueLabels</ObjectName>
                 <Layout>horizontal</Layout>
-                <Size>240f,80f</Size>
+                <Size>270f,76f</Size>
                 <Children>
                   <Label>
                     <ObjectName>ScSingle</ObjectName>
@@ -301,6 +232,8 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+
           <WidgetGroup>
             <ObjectName>TopStatus</ObjectName>
             <Layout>vertical</Layout>
@@ -328,16 +261,10 @@
                           <Number>
                             <ObjectName>TopStatusLoad</ObjectName>
                             <TooltipId>audio_latency_usage</TooltipId>
-                            <SizePolicy>max,max</SizePolicy>
-                            <NumberOfDigits>0</NumberOfDigits>
                             <Connection>
-                              <ConfigKey>[Pioneered],load</ConfigKey>
+                              <ConfigKey>[App],audio_latency_usage</ConfigKey>
                             </Connection>
                           </Number>
-                          <Label>
-                            <ObjectName>TopStatusLoadUnit</ObjectName>
-                            <Text>%</Text>
-                          </Label>
                         </Children>
                       </WidgetGroup>
                       <WidgetGroup>
@@ -356,10 +283,6 @@
                               <ConfigKey>[Pioneered],cpu</ConfigKey>
                             </Connection>
                           </Number>
-                          <Label>
-                            <ObjectName>TopStatusCpuUnit</ObjectName>
-                            <Text>%</Text>
-                          </Label>
                         </Children>
                       </WidgetGroup>
                       <WidgetGroup>
@@ -378,16 +301,6 @@
                             <ObjectName>TopStatusTempUnit</ObjectName>
                             <Text>&#176;C</Text>
                           </Label>
-                          <PushButton>
-                            <ObjectName>TopStatusAudioBtn</ObjectName>
-                            <Size>44f,20f</Size>
-                            <NumberStates>1</NumberStates>
-                            <State><Number>0</Number><Text>OUT</Text></State>
-                            <Connection>
-                              <ConfigKey>[Pioneered],audio_btn</ConfigKey>
-                              <ConnectValueToWidget>false</ConnectValueToWidget>
-                            </Connection>
-                          </PushButton>
                         </Children>
                       </WidgetGroup>
                     </Children>
@@ -400,6 +313,7 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
+</Children></WidgetGroup>
 
         </Children>
       </WidgetGroup>
