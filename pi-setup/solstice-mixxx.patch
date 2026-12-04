@@ -1,6 +1,6 @@
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt	2026-11-11 00:03:02.000000000 -0800
-+++ b/CMakeLists.txt	2026-11-17 16:28:22.259400808 -0800
++++ b/CMakeLists.txt	2026-12-03 23:58:16.707050265 -0800
 @@ -1109,6 +1109,7 @@
    src/preferences/dialog/dlgprefsounditem.ui
    src/preferences/dialog/dlgprefvinyldlg.ui
@@ -9,6 +9,14 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/CMa
    src/preferences/dialog/dlgprefwaveformdlg.ui
    src/preferences/effectchainpresetlistmodel.cpp
    src/preferences/effectmanifesttablemodel.cpp
+@@ -1347,6 +1348,7 @@
+   src/widget/wsizeawarestack.cpp
+   src/widget/wskincolor.cpp
+   src/widget/wslidercomposed.cpp
++  src/widget/wpioneeredbeatstrip.cpp
+   src/widget/wspinny.cpp
+   src/widget/wspinnybase.cpp
+   src/widget/wsplitter.cpp
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/analyzer/analyzerebur128.cpp b/src/analyzer/analyzerebur128.cpp
 --- a/src/analyzer/analyzerebur128.cpp	2026-11-11 00:03:03.000000000 -0800
 +++ b/src/analyzer/analyzerebur128.cpp	2026-11-19 10:21:03.269630953 -0800
@@ -1582,6 +1590,26 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src
 +    QList<Setting> m_onApply;
 +    bool m_loading;
 +};
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/skin/legacy/legacyskinparser.cpp b/src/skin/legacy/legacyskinparser.cpp
+--- a/src/skin/legacy/legacyskinparser.cpp	2026-12-04 06:30:12.172503173 -0800
++++ b/src/skin/legacy/legacyskinparser.cpp	2026-12-03 23:58:16.702658267 -0800
+@@ -69,6 +69,7 @@
+ #include "widget/wsizeawarestack.h"
+ #include "widget/wskincolor.h"
+ #include "widget/wslidercomposed.h"
++#include "widget/wpioneeredbeatstrip.h"
+ #include "widget/wspinny.h"
+ #include "widget/wspinnyglsl.h"
+ #include "widget/wsplitter.h"
+@@ -528,6 +529,8 @@
+         }
+     } else if (nodeName == "SliderComposed") {
+         result = wrapWidget(parseStandardWidget<WSliderComposed>(node));
++    } else if (nodeName == "PioneeredBeatStrip") {
++        result = wrapWidget(parseStandardWidget<WPioneeredBeatStrip>(node));
+     } else if (nodeName == "PushButton") {
+         result = wrapWidget(parseStandardWidget<WPushButton>(node));
+     } else if (nodeName == "EffectPushButton") {
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/pioneeredsmoothing.h b/src/waveform/renderers/allshader/pioneeredsmoothing.h
 --- a/src/waveform/renderers/allshader/pioneeredsmoothing.h	1969-12-31 16:00:00.000000000 -0800
 +++ b/src/waveform/renderers/allshader/pioneeredsmoothing.h	2026-11-11 21:18:36.463986825 -0800
@@ -1996,16 +2024,17 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src
  
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/waveformrendererfiltered.cpp b/src/waveform/renderers/allshader/waveformrendererfiltered.cpp
 --- a/src/waveform/renderers/allshader/waveformrendererfiltered.cpp	2026-11-11 00:03:04.000000000 -0800
-+++ b/src/waveform/renderers/allshader/waveformrendererfiltered.cpp	2026-11-10 23:21:09.479828320 -0800
-@@ -1,5 +1,7 @@
++++ b/src/waveform/renderers/allshader/waveformrendererfiltered.cpp	2026-12-03 23:58:16.721779734 -0800
+@@ -1,5 +1,8 @@
  #include "waveform/renderers/allshader/waveformrendererfiltered.h"
  
 +#include "waveform/renderers/allshader/pioneeredsmoothing.h"
++#include "control/controlobject.h"
 +
  #include "track/track.h"
  #include "util/math.h"
  #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
-@@ -95,45 +97,90 @@
+@@ -95,45 +98,90 @@
  
      const double maxSamplingRange = visualIncrementPerPixel / 2.0;
  
@@ -2121,12 +2150,20 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src
      }
  
      const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, true);
-@@ -169,12 +216,23 @@
+@@ -169,12 +217,31 @@
                  static_cast<float>(m_highColor_g),
                  static_cast<float>(m_highColor_b));
      }
 +    // Pioneered: colour and see-through per band, from pioneered-waveform.ini
-+    const QColor* custom[3] = {&smoothing.lowColor, &smoothing.midColor, &smoothing.highColor};
++    // Pioneered: CDJ-2000 mode draws the waveforms in the NXS2 blues.
++    static const QColor kNxsLow(0x0f, 0x3f, 0xd8);
++    static const QColor kNxsMid(0x2f, 0x7d, 0xff);
++    static const QColor kNxsHigh(0xc9, 0xe0, 0xff);
++    const bool pioneeredNxs = ControlObject::get(
++            ConfigKey(QStringLiteral("[Pioneered]"), QStringLiteral("cdj_mode"))) == 2.0;
++    const QColor* custom[3] = {pioneeredNxs ? &kNxsLow : &smoothing.lowColor,
++            pioneeredNxs ? &kNxsMid : &smoothing.midColor,
++            pioneeredNxs ? &kNxsHigh : &smoothing.highColor};
 +    const float alpha[3] = {smoothing.alphaLow, smoothing.alphaMid, smoothing.alphaHigh};
 +    for (int i = 0; i < 3; i++) {
 +        if (custom[i]->isValid()) {
@@ -2343,7 +2380,7 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src
  
      if (m_pWidget) {
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/woverview.cpp b/src/widget/woverview.cpp
---- a/src/widget/woverview.cpp	2026-12-03 17:01:31.669515973 -0800
+--- a/src/widget/woverview.cpp	2026-12-04 06:30:12.168672475 -0800
 +++ b/src/widget/woverview.cpp	2026-11-10 23:54:19.671493574 -0800
 @@ -1,5 +1,7 @@
  #include "woverview.h"
@@ -2406,6 +2443,189 @@ diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src
      QFontMetricsF fontMetrics(markerFont);
  
      // Draw WaveformMark labels
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/wpioneeredbeatstrip.cpp b/src/widget/wpioneeredbeatstrip.cpp
+--- a/src/widget/wpioneeredbeatstrip.cpp	1969-12-31 16:00:00.000000000 -0800
++++ b/src/widget/wpioneeredbeatstrip.cpp	2026-12-04 06:14:36.809005532 -0800
+@@ -0,0 +1,127 @@
++#include "widget/wpioneeredbeatstrip.h"
++
++#include <QPainter>
++#include <QTimer>
++#include <algorithm>
++#include <cmath>
++
++#include "control/controlobject.h"
++#include "mixer/playerinfo.h"
++#include "skin/legacy/skincontext.h"
++#include "track/beats.h"
++#include "track/track.h"
++
++namespace {
++
++double controlValue(const QString& group, const char* item) {
++    return ControlObject::get(ConfigKey(group, QString::fromLatin1(item)));
++}
++
++} // namespace
++
++WPioneeredBeatStrip::WPioneeredBeatStrip(QWidget* pParent)
++        : WWidget(pParent),
++          m_bars(12),
++          m_ticks(Ticks::Both),
++          m_beatColor(0xff, 0xff, 0xff),
++          m_pTimer(new QTimer(this)) {
++    m_pTimer->setInterval(33);
++    QObject::connect(m_pTimer, &QTimer::timeout, this, [this] {
++        if (isVisible()) {
++            update();
++        }
++    });
++    m_pTimer->start();
++}
++
++void WPioneeredBeatStrip::setup(const QDomNode& node, const SkinContext& context) {
++    m_group = context.selectString(node, QStringLiteral("Channel")).trimmed();
++    if (!m_group.isEmpty() && !m_group.startsWith(QLatin1Char('['))) {
++        m_group = QStringLiteral("[Channel%1]").arg(m_group);
++    }
++    const QString deckControl = context.selectString(node, QStringLiteral("DeckControl")).trimmed();
++    const int comma = deckControl.indexOf(QLatin1Char(','));
++    if (comma > 0) {
++        m_deckControlGroup = deckControl.left(comma);
++        m_deckControlItem = deckControl.mid(comma + 1);
++    }
++    bool ok = false;
++    const int bars = context.selectString(node, QStringLiteral("Bars")).toInt(&ok);
++    if (ok && bars > 0) {
++        m_bars = bars;
++    }
++    const QString ticks = context.selectString(node, QStringLiteral("Ticks")).trimmed().toLower();
++    if (ticks == QStringLiteral("top")) {
++        m_ticks = Ticks::Top;
++    } else if (ticks == QStringLiteral("bottom")) {
++        m_ticks = Ticks::Bottom;
++    }
++    const QColor color(context.selectString(node, QStringLiteral("Color")).trimmed());
++    if (color.isValid()) {
++        m_beatColor = color;
++    }
++}
++
++QString WPioneeredBeatStrip::currentGroup() const {
++    if (!m_deckControlGroup.isEmpty()) {
++        const int deck = static_cast<int>(
++                ControlObject::get(ConfigKey(m_deckControlGroup, m_deckControlItem)));
++        return (deck >= 1 && deck <= 4) ? QStringLiteral("[Channel%1]").arg(deck) : QString();
++    }
++    return m_group;
++}
++
++void WPioneeredBeatStrip::paintEvent(QPaintEvent* /*pEvent*/) {
++    QPainter p(this);
++    const int w = width();
++    const int h = height();
++    const double centre = w / 2.0;
++    p.fillRect(rect(), QColor(0x05, 0x07, 0x0c));
++
++    const bool oneEdge = m_ticks != Ticks::Both;
++    const int beatLen = std::max(2, static_cast<int>(h * (oneEdge ? 0.45 : 0.3)));
++    const int barLen = oneEdge ? std::max(beatLen, static_cast<int>(h * 0.75)) : beatLen;
++    if (oneEdge) {
++        const double y = m_ticks == Ticks::Bottom ? h - beatLen : beatLen;
++        p.fillRect(QRectF(0, y - 1, w, 2), m_beatColor);
++    }
++
++    const QString group = currentGroup();
++    const TrackPointer pTrack = group.isEmpty()
++            ? TrackPointer()
++            : PlayerInfo::instance().getTrackInfo(group);
++    const mixxx::BeatsPointer pBeats = pTrack ? pTrack->getBeats() : mixxx::BeatsPointer();
++    const double samples = group.isEmpty() ? 0.0 : controlValue(group, "track_samples");
++    if (pBeats && samples > 0 && w > 0) {
++        const double playFrame = controlValue(group, "playposition") * samples / 2.0;
++        const mixxx::audio::FramePos here(playFrame);
++        const mixxx::audio::FramePos prev = pBeats->findPrevBeat(here);
++        const mixxx::audio::FramePos next = pBeats->findNextBeat(here);
++        const mixxx::audio::FramePos first = pBeats->firstBeat();
++        if (prev.isValid() && next.isValid() && first.isValid() && next.value() > prev.value()) {
++            const double spacing = next.value() - prev.value();
++            const long prevIndex = std::lround((prev.value() - first.value()) / spacing);
++            const int beatsAcross = m_bars * 4;
++            const double pxPerBeat = static_cast<double>(w) / beatsAcross;
++            const int reach = beatsAcross / 2 + 2;
++            for (int k = -reach; k <= reach; ++k) {
++                const double x = centre + (prev.value() + k * spacing - playFrame) / spacing * pxPerBeat;
++                if (x < -3 || x > w + 3) {
++                    continue;
++                }
++                const long index = prevIndex + k;
++                const bool bar = ((index % 4) + 4) % 4 == 0;
++                const QColor colour = bar ? QColor(0xff, 0x30, 0x30) : m_beatColor;
++                const double tw = bar ? 3.0 : 2.0;
++                const int len = bar ? barLen : beatLen;
++                if (m_ticks != Ticks::Bottom) {
++                    p.fillRect(QRectF(x - tw / 2.0, 0, tw, len), colour);
++                }
++                if (m_ticks != Ticks::Top) {
++                    p.fillRect(QRectF(x - tw / 2.0, h - len, tw, len), colour);
++                }
++            }
++        }
++    }
++    p.fillRect(QRectF(centre - 1, 0, 2, h), QColor(0xff, 0xff, 0xff));
++}
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/wpioneeredbeatstrip.h b/src/widget/wpioneeredbeatstrip.h
+--- a/src/widget/wpioneeredbeatstrip.h	1969-12-31 16:00:00.000000000 -0800
++++ b/src/widget/wpioneeredbeatstrip.h	2026-12-04 06:14:36.807770403 -0800
+@@ -0,0 +1,48 @@
++#pragma once
++
++#include <QColor>
++#include <QDomNode>
++#include <QString>
++
++#include "widget/wwidget.h"
++
++class QTimer;
++class SkinContext;
++
++// Pioneered: one deck's beat grid scrolling past a centre line -- the phase
++// meter strips of the CDJ-2000 screens. Bars red, counted from the grid's
++// first beat.
++//   <PioneeredBeatStrip>
++//     <Channel>1</Channel>                              a fixed deck, or
++//     <DeckControl>[Pioneered],refdeck_l</DeckControl>  a control holding 1-4
++//     <Bars>3</Bars>                                    bars across the strip
++//     <Ticks>top</Ticks>       top, bottom, or both edges (default both)
++//     <Color>#1e9bff</Color>   beat ticks and baseline (default white)
++//   </PioneeredBeatStrip>
++// With ticks on one edge only, a baseline runs along their inner end, the way
++// the NXS2 draws its two phase rulers facing each other.
++class WPioneeredBeatStrip : public WWidget {
++  public:
++    explicit WPioneeredBeatStrip(QWidget* pParent = nullptr);
++    void setup(const QDomNode& node, const SkinContext& context);
++
++  protected:
++    void paintEvent(QPaintEvent* pEvent) override;
++
++  private:
++    enum class Ticks {
++        Both,
++        Top,
++        Bottom,
++    };
++
++    QString currentGroup() const;
++
++    QString m_group;
++    QString m_deckControlGroup;
++    QString m_deckControlItem;
++    int m_bars;
++    Ticks m_ticks;
++    QColor m_beatColor;
++    QTimer* m_pTimer;
++};
 diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/wtracktableview.cpp b/src/widget/wtracktableview.cpp
 --- a/src/widget/wtracktableview.cpp	2026-11-11 00:03:04.000000000 -0800
 +++ b/src/widget/wtracktableview.cpp	2026-11-25 23:17:57.169599165 -0800

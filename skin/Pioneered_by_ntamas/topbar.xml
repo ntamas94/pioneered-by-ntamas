@@ -9,7 +9,8 @@
         <Layout>horizontal</Layout>
         <SizePolicy>me,me</SizePolicy>
         <Children>
-          <WidgetGroup>
+          <WidgetGroup><ObjectName>TopLeft</ObjectName><Layout>horizontal</Layout><Size>520me,100f</Size><Children>
+<WidgetGroup>
             <ObjectName>MixxxVersionStack</ObjectName>
             <Layout>stacked</Layout>
             <Size>110f,100f</Size>
@@ -80,15 +81,7 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
-          <Template src="skin:tab.xml">
-            <SetVariable name="tab_name">Waveform</SetVariable>
-            <SetVariable name="config_key">overview</SetVariable>
-          </Template>
-          <WidgetGroup>
-            <ObjectName>DeckModeGroup</ObjectName>
-            <Layout>horizontal</Layout>
-            <SizePolicy>max,max</SizePolicy>
-            <Children>
+          
           <PushButton>
             <ObjectName>RecButton</ObjectName>
             <Size>110f,76f</Size>
@@ -106,12 +99,34 @@
               <ConnectValueFromWidget>false</ConnectValueFromWidget>
             </Connection>
           </PushButton>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
           <PushButton>
-            <ObjectName>DeckModeBtn24</ObjectName>
+            <!-- Pioneered: one view button; it names the view it switches to -->
+            <ObjectName>TabButtonView</ObjectName>
             <Size>176f,76f</Size>
             <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>BROWSE</Text></State>
+            <State><Number>1</Number><Text>WAVEFORM</Text></State>
+            <Connection>
+              <ConfigKey>[Tab],library</ConfigKey>
+            </Connection>
+          </PushButton>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+</Children></WidgetGroup>
+<WidgetGroup>
+            <ObjectName>DeckModeGroup</ObjectName>
+            <Layout>horizontal</Layout>
+            <SizePolicy>max,max</SizePolicy>
+            <Children>
+
+
+          <PushButton>
+            <ObjectName>CdjModeBtn</ObjectName>
+            <Size>176f,76f</Size>
+            <NumberStates>3</NumberStates>
             <State><Number>0</Number><Text>STANDARD</Text></State>
             <State><Number>1</Number><Text>CDJ-1000</Text></State>
+            <State><Number>2</Number><Text>CDJ-2000</Text></State>
             <Connection>
               <ConfigKey>[Pioneered],cdj_mode</ConfigKey>
             </Connection>
@@ -166,20 +181,19 @@
               <Transform><Not/></Transform>
             </Connection>
           </PushButton>
-            </Children>
+            
+</Children>
           </WidgetGroup>
-          <Template src="skin:tab.xml">
-            <SetVariable name="tab_name">Browse</SetVariable>
-            <SetVariable name="config_key">library</SetVariable>
-          </Template>
-          <WidgetGroup>
+          <WidgetGroup><ObjectName>TopRight</ObjectName><Layout>horizontal</Layout><Size>760me,100f</Size><Children>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+<WidgetGroup>
             <ObjectName>SingleContinueGroup</ObjectName>
             <Layout>stacked</Layout>
-            <Size>240f,80f</Size>
+            <Size>270f,76f</Size>
             <Children>
               <PushButton>
                 <ObjectName>SingleContinueHit</ObjectName>
-                <Size>240f,80f</Size>
+                <Size>270f,76f</Size>
                 <NumberStates>2</NumberStates>
                 <State><Number>0</Number><Text></Text></State>
                 <State><Number>1</Number><Text></Text></State>
@@ -190,7 +204,7 @@
               <WidgetGroup>
                 <ObjectName>SingleContinueLabels</ObjectName>
                 <Layout>horizontal</Layout>
-                <Size>240f,80f</Size>
+                <Size>270f,76f</Size>
                 <Children>
                   <Label>
                     <ObjectName>ScSingle</ObjectName>
@@ -218,6 +232,8 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
+<Label><ObjectName>TopFill</ObjectName><Size>0me,10f</Size></Label>
+
           <WidgetGroup>
             <ObjectName>TopStatus</ObjectName>
             <Layout>vertical</Layout>
@@ -297,6 +313,7 @@
               </WidgetGroup>
             </Children>
           </WidgetGroup>
+</Children></WidgetGroup>
 
         </Children>
       </WidgetGroup>

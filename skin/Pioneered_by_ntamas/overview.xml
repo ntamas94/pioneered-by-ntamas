@@ -5,7 +5,46 @@
     <Size>0me,0me</Size>
     <Children>
       <WidgetGroup>
-        <ObjectName>Waveforms_Container</ObjectName>
+        <!-- Pioneered: CDJ-2000NXS mode, one screen per side following the DDJ -->
+        <ObjectName>NXS_Container</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Connection><ConfigKey>[Pioneered],nxs</ConfigKey><BindProperty>visible</BindProperty></Connection>
+        <Children>
+          <WidgetGroup>
+            <ObjectName>NXS_Side</ObjectName>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <Template src="skin:cdj2000.xml">
+                <SetVariable name="channel">1</SetVariable>
+                <SetVariable name="side">l</SetVariable>
+              </Template>
+              <Template src="skin:cdj2000.xml">
+                <SetVariable name="channel">3</SetVariable>
+                <SetVariable name="side">l</SetVariable>
+              </Template>
+            </Children>
+          </WidgetGroup>
+          <WidgetGroup>
+            <ObjectName>NXS_Side</ObjectName>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <Template src="skin:cdj2000.xml">
+                <SetVariable name="channel">2</SetVariable>
+                <SetVariable name="side">r</SetVariable>
+              </Template>
+              <Template src="skin:cdj2000.xml">
+                <SetVariable name="channel">4</SetVariable>
+                <SetVariable name="side">r</SetVariable>
+              </Template>
+            </Children>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>Waveforms_Container</ObjectName><Connection><ConfigKey>[Pioneered],nxs</ConfigKey><Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection>
         <Layout>horizontal</Layout>
         <Children>
           <WidgetGroup>
@@ -41,7 +80,7 @@
         </Children>
       </WidgetGroup>
             <WidgetGroup>
-        <ObjectName>Decks</ObjectName>
+        <ObjectName>Decks</ObjectName><Connection><ConfigKey>[Pioneered],nxs</ConfigKey><Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection>
         <Layout>vertical</Layout>
         <SizePolicy>me,max</SizePolicy>
         <Children>

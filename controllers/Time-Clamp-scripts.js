@@ -149,6 +149,7 @@ TimeClamp.applyMode = function (mode) {
     var rows;
     // Pioneered CDJ modes (switched by the top-bar mode button, remembered).
     var cdj1000 = engine.getValue("[Pioneered]", "cdj_mode") === 1;
+    var nxs = engine.getValue("[Pioneered]", "cdj_mode") === 2;
     if (!TimeClamp.cdjConnection) {
         TimeClamp.cdjConnection = engine.makeConnection("[Pioneered]", "cdj_mode", function () {
             TimeClamp.applyMode(TimeClamp.currentMode);
@@ -164,6 +165,9 @@ TimeClamp.applyMode = function (mode) {
     if (cdj1000) {
         rows = [0, 0, 0, 0]; // CDJ-1000: no scrolling waveforms
     }
+    if (nxs) {
+        rows = [0, 0, 0, 0]; // CDJ-2000NXS: its own screens instead
+    }
     // cards: [smalltop, smallbot, bigtop, bigbot]
     var cards;
     if (mode === "mode2") {
@@ -171,6 +175,10 @@ TimeClamp.applyMode = function (mode) {
     } else {
         cards = [1, 1, 0, 0];
     }
+    if (nxs) {
+        cards = [0, 0, 0, 0];
+    }
+    engine.setValue("[Pioneered]", "nxs", nxs ? 1 : 0);
     // disp* drive the button lights; mode* are momentary triggers.
     ["mode2", "mode24", "mode4"].forEach(function (m) {
         engine.setValue("[Pioneered]", "disp" + m.slice(4), m === mode ? 1 : 0);

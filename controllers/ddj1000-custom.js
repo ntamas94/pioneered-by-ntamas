@@ -1078,3 +1078,157 @@ DDJ1000Custom.browseTurn = function(channel, control, value, status, group) {
     }
     DDJ1000Custom.zoom(channel, control, value, status, group);
 };
+
+
+// ===== CDJ-2000NXS screens: which deck each side shows (Pioneered) ==========
+// The DDJ does not report DECK 1/3 or 2/4 presses, but every control sends on
+// its own deck's channel, so a message from a deck makes that deck the one its
+// side's screen shows. The mapping's deck handlers are wrapped once loaded.
+DDJ1000Custom.sideHandlers = ["DDJ1000Custom.beatJumpMode", "DDJ1000Custom.hotcueMode", "DDJ1000Custom.jogNudge", "DDJ1000Custom.pageLeft", "DDJ1000Custom.pageRight", "DDJ1000Custom.syncButton", "DDJ1000Custom.tempoLsb", "DDJ1000Custom.tempoMsb", "DDJ1000Custom.tempoRange", "PioneerDDJ1000.beatLoopButton", "PioneerDDJ1000.jogBend", "PioneerDDJ1000.jogGridSlide", "PioneerDDJ1000.jogGridStretch", "PioneerDDJ1000.jogScratch", "PioneerDDJ1000.jogSearch", "PioneerDDJ1000.jogTouch", "PioneerDDJ1000.latchPress", "PioneerDDJ1000.loopInAdjust", "PioneerDDJ1000.samplerBankDown", "PioneerDDJ1000.samplerBankUp", "PioneerDDJ1000.searchBackward", "PioneerDDJ1000.searchForward"];
+DDJ1000Custom.sideSeen = function(status) {
+    var type = status & 0xF0;
+    var ch = status & 0x0F;
+    if ((type !== 0x90 && type !== 0xB0) || ch > 3) {
+        return;
+    }
+    var key = ch % 2 === 0 ? "side_l" : "side_r";
+    if (engine.getValue("[Pioneered]", key) !== ch + 1) {
+        engine.setValue("[Pioneered]", key, ch + 1);
+    }
+};
+DDJ1000Custom.sideWrap = function() {
+    var owners = {
+        PioneerDDJ1000: typeof PioneerDDJ1000 !== "undefined" ? PioneerDDJ1000 : {},
+        DDJ1000Custom: DDJ1000Custom
+    };
+    DDJ1000Custom.sideHandlers.forEach(function(path) {
+        var dot = path.indexOf(".");
+        var owner = owners[path.slice(0, dot)];
+        var name = path.slice(dot + 1);
+        var fn = owner ? owner[name] : undefined;
+        if (typeof fn !== "function" || fn.pioneeredSide) {
+            return;
+        }
+        var wrapped = function(channel, control, value, status) {
+            DDJ1000Custom.sideSeen(status);
+            return fn.apply(this, arguments);
+        };
+        wrapped.pioneeredSide = true;
+        owner[name] = wrapped;
+    });
+};
+// (Each side now follows the DDJ's own deck-active note: DDJ1000Custom.deckActive.)
+
+
+// The DDJ says which deck is active on each side: note 0x3C on that deck's
+// channel, velocity 127, sent on every DECK SELECT press.
+DDJ1000Custom.deckActive = function(channel, control, value, status) {
+    var ch = status & 0x0F;
+    if (value > 0 && ch <= 3) {
+        engine.setValue("[Pioneered]", ch % 2 === 0 ? "side_l" : "side_r", ch + 1);
+    }
+};
+
+
+// Tempo range for the CDJ-2000 screens: [Pioneered],rangeN = deck N's range in %.
+DDJ1000Custom.rangeShow = function() {
+    for (var d = 1; d <= 4; d++) {
+        engine.setValue("[Pioneered]", "range" + d,
+            Math.round(engine.getValue("[Channel" + d + "]", "rateRange") * 100));
+    }
+};
+engine.beginTimer(1500, function() {
+    for (var d = 1; d <= 4; d++) {
+        engine.makeConnection("[Channel" + d + "]", "rateRange", DDJ1000Custom.rangeShow);
+    }
+    DDJ1000Custom.rangeShow();
+}, true);
+
+
+// ===== CDJ-2000 screens: NXS2-style time, phase meter, bars to the next cue ====
+// Runs 25 times a second while CDJ-2000 mode is on, for the two decks on screen.
+DDJ1000Custom.nxsRemainWhen = 1; // [Pioneered],timemode value meaning REMAIN
+DDJ1000Custom.nxsSet = function(key, value) {
+    if (engine.getValue("[Pioneered]", key) !== value) {
+        engine.setValue("[Pioneered]", key, value);
+    }
+};
+DDJ1000Custom.nxsDeckInfo = function(deck) {
+    var g = "[Channel" + deck + "]";
+    var dur = engine.getValue(g, "duration");
+    var frac = engine.getValue(g, "playposition");
+    var info = {loaded: dur > 0, dur: dur, frac: frac, inBar: 0, bars: -1};
+    var bpm = engine.getValue(g, "file_bpm");
+    if (!info.loaded || bpm <= 0) {
+        return info;
+    }
+    // Position in the bar, counted from the start of the track's beat grid.
+    var bd = engine.getValue(g, "beat_distance");
+    var beat = Math.round(frac * dur * bpm / 60 - bd);
+    info.inBar = ((((beat % 4) + 4) % 4) + bd) / 4;
+    // Bars to the next cue (cue point or hot cue) ahead of the playhead.
+    var rate = engine.getValue(g, "track_samplerate");
+    var total = engine.getValue(g, "track_samples");
+    if (rate > 0 && total > 0) {
+        var here = frac * total;
+        var next = -1;
+        var cues = [engine.getValue(g, "cue_point")];
+        for (var h = 1; h <= 8; h++) {
+            cues.push(engine.getValue(g, "hotcue_" + h + "_position"));
+        }
+        cues.forEach(function(p) {
+            if (p > here + 1 && (next < 0 || p < next)) {
+                next = p;
+            }
+        });
+        if (next > 0) {
+            info.bars = (next - here) / (rate * 2) * bpm / 60 / 4;
+        }
+    }
+    return info;
+};
+DDJ1000Custom.nxsTick = function() {
+    if (engine.getValue("[Pioneered]", "nxs") < 1) {
+        return;
+    }
+    var master = 0;
+    for (var d = 1; d <= 4; d++) {
+        if (engine.getValue("[Channel" + d + "]", "sync_leader") > 0) {
+            master = d;
+            break;
+        }
+    }
+    var remain = engine.getValue("[Pioneered]", "timemode") === DDJ1000Custom.nxsRemainWhen;
+    var shown = {
+        l: engine.getValue("[Pioneered]", "side_l") || 1,
+        r: engine.getValue("[Pioneered]", "side_r") || 2
+    };
+    ["l", "r"].forEach(function(side) {
+        var deck = shown[side];
+        var me = DDJ1000Custom.nxsDeckInfo(deck);
+        // Time as mm:ss.mmm, remaining or elapsed like the skin's REMAIN / TIME.
+        var t = me.loaded ? Math.max(0, remain ? me.dur - me.frac * me.dur : me.frac * me.dur) : 0;
+        var ms = Math.floor(t * 1000);
+        var digits = [Math.floor(ms / 600000) % 10, Math.floor(ms / 60000) % 10,
+            Math.floor(ms / 10000) % 6, Math.floor(ms / 1000) % 10,
+            Math.floor(ms / 100) % 10, Math.floor(ms / 10) % 10, ms % 10];
+        for (var i = 0; i < 7; i++) {
+            DDJ1000Custom.nxsSet("t_" + side + "_" + i, digits[i]);
+        }
+        // Phase meter: orange = the sync master, or the deck on the other screen
+        // when this deck is the master (or nothing is); blue = this deck.
+        var ref = (master > 0 && master !== deck) ? master : shown[side === "l" ? "r" : "l"];
+        var other = DDJ1000Custom.nxsDeckInfo(ref);
+        DDJ1000Custom.nxsSet("pown_" + side, me.inBar);
+        DDJ1000Custom.nxsSet("pref_" + side, other.inBar);
+        DDJ1000Custom.nxsSet("refvis_" + side, other.loaded ? 1 : 0);
+        DDJ1000Custom.nxsSet("refdeck_" + side, ref);
+        DDJ1000Custom.nxsSet("refbpm_" + side,
+            Math.round(engine.getValue("[Channel" + ref + "]", "bpm") * 10) / 10);
+        DDJ1000Custom.nxsSet("bars_" + side, me.bars >= 0 ? Math.floor(me.bars * 10) / 10 : 0);
+        DDJ1000Custom.nxsSet("barsvis_" + side, me.bars >= 0 ? 1 : 0);
+        DDJ1000Custom.nxsSet("refbars_" + side, other.bars >= 0 ? Math.floor(other.bars * 10) / 10 : 0);
+        DDJ1000Custom.nxsSet("refbarsvis_" + side, other.loaded && other.bars >= 0 ? 1 : 0);
+    });
+};
+engine.beginTimer(40, DDJ1000Custom.nxsTick);
