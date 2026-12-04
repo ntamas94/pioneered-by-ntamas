@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+"""djbox-rt: real-time priorities for Mixxx's audio path.
+
+The audio callback and the threads that fetch samples from disk go ahead of
+everything else, and track analysis goes to the back, so a busy screen or a
+track being analysed can't hold up the music. Checked every few seconds,
+since Mixxx starts some of these threads later.
+"""
+import os
+import syslog
+import time
+
+AUDIO = 20   # the audio callback (already real-time, at the lowest level)
+READER = 10  # CachingReaderWorker: fetches and decodes samples from disk
+
+
+def mixxx_pids():
+    for p in os.listdir('/proc'):
+        if p.isdigit():
+            try:
+                if open('/proc/%s/comm' % p).read().strip() == 'mixxx':
+                    yield int(p)
+            except OSError:
+                pass
+
+
+def tune(pid):
+    for tid in os.listdir('/proc/%d/task' % pid):
+        t = int(tid)
+        try:
+            name = open('/proc/%d/task/%d/comm' % (pid, t)).read().strip()
+            policy = os.sched_getscheduler(t)
+            prio = os.sched_getparam(t).sched_priority
+            if name == 'mixxx' and policy == os.SCHED_FIFO and prio != AUDIO:
+                os.sched_setscheduler(t, os.SCHED_FIFO, os.sched_param(AUDIO))
+                syslog.syslog('audio callback %d -> FIFO %d' % (t, AUDIO))
+            elif name.startswith('CachingReader') and policy != os.SCHED_FIFO:
+                os.sched_setscheduler(t, os.SCHED_FIFO, os.sched_param(READER))
+                syslog.syslog('%s %d -> FIFO %d' % (name, t, READER))
+            elif name.startswith('AnalyzerThread') and policy != os.SCHED_BATCH:
+                os.sched_setscheduler(t, os.SCHED_BATCH, os.sched_param(0))
+                os.setpriority(os.PRIO_PROCESS, t, 19)
+                syslog.syslog('%s %d -> background' % (name, t))
+        except OSError:
+            pass  # the thread ended meanwhile
+
+
+syslog.openlog('djbox-rt')
+while True:
+    for pid in mixxx_pids():
+        try:
+            tune(pid)
+        except OSError:
+            pass
+    time.sleep(3)

@@ -1417,33 +1417,40 @@ WLabel {
   font-weight: bold;
 }
 
-#TopStatusCpuUnit {
-  color: #5f6c7f;
-  font-size: 16px;
-  font-weight: bold;
+/* djbox-headerfont-begin: change with "headerfont SIZE" */
+WTrackTableViewHeader,
+WTrackTableViewHeader::section,
+#LibraryWrapper WTrackTableViewHeader::section {
+  font-size: 15pt;
+}
+/* djbox-headerfont-end */
+
+
+/* Pioneered: lane gap -- a thin dark gap between the decks' waveform lanes, as on
+   the XDJ-AZ, so one deck's bottom beat ticks never meet the next deck's top ones. */
+#Waveform_Channel1,
+#Waveform_Channel2,
+#Waveform_Channel3,
+#Waveform_Channel4 {
+  margin-bottom: 6px;
 }
 
-#TopStatusLoadUnit {
-  color: #5f6c7f;
-  font-size: 16px;
+/* Pioneered: REC button in the top bar -- red while recording. */
+#RecButton {
+  background-color: #2a2f3c;
+  color: #cfd6e6;
   font-weight: bold;
+  font-size: 22px;
+  border: none;
+  border-radius: 6px;
+  margin: 6px;
 }
-
-/* load % unit spacing: no trailing padding on the number */
-#TopStatusLoad { padding-right: 0px; }
-#TopStatusLoadUnit, #TopStatusCpuUnit { padding-left: 1px; }
-
-#TopStatusAudioBtn {
-  font-family: "DejaVu Sans";
-  font-size: 11px;
-  font-weight: bold;
-  color: #8a96a8;
-  background: transparent;
-  border: 1px solid #2a3a55;
-  border-radius: 3px;
-  margin-left: 8px;
-  padding: 0 4px;
+#RecButton[displayValue="1"] {
+  background-color: #d0202a;
+  color: #ffffff;
 }
+#DeckModeGroup #RecButton { background-color: #2a2f3c; color: #cfd6e6; }
+#DeckModeGroup #RecButton[displayValue="1"] { background-color: #d0202a; color: #ffffff; }
 #TopStatusAudioBtn:pressed { color: #ffffff; border-color: #f5a623; }
 
 #TopStatusAudioBtn { margin-left: 6px; padding: 0 2px; min-width: 40px; }

@@ -20,7 +20,7 @@ TimeClamp.clamp = function (value) {
     }
 };
 
-TimeClamp.init = function () {
+TimeClamp.initWhenSkinReady = function () {
     TimeClamp.connection = engine.makeConnection(
         "[Controls]", "ShowDurationRemaining", TimeClamp.clamp);
     TimeClamp.clamp(engine.getValue("[Controls]", "ShowDurationRemaining"));
@@ -29,12 +29,6 @@ TimeClamp.init = function () {
         "[Pioneered]", "zoomcycle", TimeClamp.zoomCycle);
     TimeClamp.autoDjConnection = engine.makeConnection(
         "[AutoDJ]", "enabled", TimeClamp.autoDjSync);
-    TimeClamp.loadConnection = engine.makeConnection(
-        "[App]", "audio_latency_usage", TimeClamp.loadPct);
-    if (TimeClamp.loadConnection) {
-        TimeClamp.modeConnections.push(TimeClamp.loadConnection);
-        TimeClamp.loadPct(engine.getValue("[App]", "audio_latency_usage"));
-    }
     TimeClamp.fxLenConnection = engine.makeConnection(
         "[EffectRack1_EffectUnit1_Effect1]", "meta", TimeClamp.fxLen);
     if (TimeClamp.fxLenConnection) {
@@ -63,33 +57,42 @@ TimeClamp.init = function () {
     if (TimeClamp.prefsConnection) {
         TimeClamp.modeConnections.push(TimeClamp.prefsConnection);
     }
-    TimeClamp.audioConnection = engine.makeConnection(
-        "[Pioneered]", "audio_btn", TimeClamp.audioPress);
-    if (TimeClamp.audioConnection) {
-        TimeClamp.modeConnections.push(TimeClamp.audioConnection);
-    }
-    TimeClamp.applyMode("mode4");
+    TimeClamp.applyMode("mode2"); // Pioneered: start in 2 DECK
 };
 
 // The Mixxx version badge acts as a Preferences button: the press is
 // broadcast as 0xB0 0x25 and the djbox-osk-midi daemon types Ctrl+P into
 // the app (there is no ControlObject for the preferences dialog).
-// Audio output toggle button (HDMI <-> jack): 0xB0 0x26 to the daemon,
-// which runs djbox-audio.sh and restarts Mixxx.
-TimeClamp.audioPress = function (value) {
-    if (value !== 1) {
-        return;
-    }
-    midi.sendShortMsg(0xB0, 0x26, 0x7F);
-    midi.sendShortMsg(0xB0, 0x26, 0x00);
-};
+// Pioneered: a tap (let go within three seconds) toggles Preferences as
+// before; holding for three seconds opens the power menu instead, at the
+// three-second mark, broadcast as 0xB0 0x26.
+TimeClamp.prefsHoldMs = 20;
+TimeClamp.prefsTimer = 0;
+TimeClamp.prefsHeld = false;
 
 TimeClamp.prefsPress = function (value) {
-    if (value !== 1) {
+    if (value === 1) {
+        TimeClamp.prefsHeld = false;
+        if (TimeClamp.prefsTimer) {
+            engine.stopTimer(TimeClamp.prefsTimer);
+        }
+        TimeClamp.prefsTimer = engine.beginTimer(TimeClamp.prefsHoldMs, function () {
+            TimeClamp.prefsTimer = 0;
+            TimeClamp.prefsHeld = true;
+            midi.sendShortMsg(0xB0, 0x26, 0x7F);
+            midi.sendShortMsg(0xB0, 0x26, 0x00);
+        }, true);
         return;
     }
-    midi.sendShortMsg(0xB0, 0x25, 0x7F);
-    midi.sendShortMsg(0xB0, 0x25, 0x00);
+    if (TimeClamp.prefsTimer) {
+        engine.stopTimer(TimeClamp.prefsTimer);
+        TimeClamp.prefsTimer = 0;
+    }
+    if (!TimeClamp.prefsHeld) {
+        midi.sendShortMsg(0xB0, 0x25, 0x7F);
+        midi.sendShortMsg(0xB0, 0x25, 0x00);
+    }
+    TimeClamp.prefsHeld = false;
 };
 
 // On-screen keyboard. The KBD button is a plain push on [Pioneered],osk:
@@ -144,12 +147,22 @@ TimeClamp.pairB = false; // false: decks 1-2, true: decks 3-4
 
 TimeClamp.applyMode = function (mode) {
     var rows;
+    // Pioneered CDJ modes (switched by the top-bar mode button, remembered).
+    var cdj1000 = engine.getValue("[Pioneered]", "cdj_mode") === 1;
+    if (!TimeClamp.cdjConnection) {
+        TimeClamp.cdjConnection = engine.makeConnection("[Pioneered]", "cdj_mode", function () {
+            TimeClamp.applyMode(TimeClamp.currentMode);
+        });
+    }
     if (mode === "mode4") {
         rows = [1, 1, 1, 1];
     } else if (TimeClamp.pairB) {
         rows = [0, 0, 1, 1];
     } else {
         rows = [1, 1, 0, 0];
+    }
+    if (cdj1000) {
+        rows = [0, 0, 0, 0]; // CDJ-1000: no scrolling waveforms
     }
     // cards: [smalltop, smallbot, bigtop, bigbot]
     var cards;
@@ -186,22 +199,51 @@ TimeClamp.applyMode = function (mode) {
             engine.setValue("[Pioneered]", k, 1);
         }
     });
+    // CDJ-1000: blue overview, and no BPM (SYNC held shows it, see ddj1000-custom.js).
+    engine.setValue("[Pioneered]", "ov_rgb", cdj1000 ? 0 : 1);
+    engine.setValue("[Pioneered]", "ov_blue", cdj1000 ? 1 : 0);
+    for (var d = 1; d <= 4; d++) {
+        engine.setValue("[Pioneered]", "bpm_show" + d, cdj1000 ? 0 : 1);
+    }
 };
 
 // ZOOM cycles inwards and wraps, the Pioneer way: each press zooms in one
 // step on every deck; past the tightest step it jumps back out to the widest.
 TimeClamp.ZOOM_WIDEST = 8;
 
+// Pioneered: the ladder runs up to the furthest zoom set on the Pioneered
+// preferences page, in steps that stay useful as it gets wide.
+TimeClamp.zoomLadder = function () {
+    var widest = engine.getValue("[Pioneered]", "zoom_widest");
+    if (!(widest >= 1)) {
+        widest = TimeClamp.ZOOM_WIDEST;
+    }
+    var steps = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40];
+    var ladder = [];
+    for (var i = 0; i < steps.length; i++) {
+        if (steps[i] < widest) {
+            ladder.push(steps[i]);
+        }
+    }
+    ladder.push(widest);
+    return ladder;
+};
+
 TimeClamp.zoomCycle = function (value) {
-    if (value !== 1) {
+    if (!value) {
         return;
     }
-    var zoom = engine.getValue("[Channel1]", "waveform_zoom") - 1;
-    if (zoom < 1) {
-        zoom = TimeClamp.ZOOM_WIDEST;
+    var ladder = TimeClamp.zoomLadder();
+    var zoom = engine.getValue("[Channel1]", "waveform_zoom");
+    var next = ladder[ladder.length - 1];
+    for (var i = ladder.length - 1; i >= 0; i--) {
+        if (ladder[i] < zoom - 0.01) {
+            next = ladder[i];
+            break;
+        }
     }
     for (var deck = 1; deck <= 4; deck++) {
-        engine.setValue("[Channel" + deck + "]", "waveform_zoom", zoom);
+        engine.setValue("[Channel" + deck + "]", "waveform_zoom", next);
     }
 };
 
@@ -261,12 +303,6 @@ TimeClamp.autoDjSync = function (value) {
     }
 };
 
-// Audio engine load as a percentage: [App],audio_latency_usage is a 0..1
-// ratio (buffer fill time / available time); the skin shows it as 0..100.
-TimeClamp.loadPct = function (value) {
-    engine.setValue("[Pioneered]", "load", Math.round(value * 100));
-};
-
 // LENGTH as a percentage: mirror the Beat FX meta knob (0..1) into a
 // display control scaled to 0..100 for the skin.
 TimeClamp.fxLen = function (value) {
@@ -278,4 +314,50 @@ TimeClamp.shutdown = function () {
         TimeClamp.connection.disconnect();
     }
     TimeClamp.modeConnections.forEach(function (c) { c.disconnect(); });
+};
+
+// Pioneered: Mixxx can start this mapping before the skin has finished
+// loading, and the skin is what creates the [Pioneered] controls it connects
+// to. Started too early, every connection fails and the mode buttons, the
+// keyboard button and the badge stay dead until Mixxx is restarted. So wait
+// until one of the skin's controls exists and the screen is being redrawn
+// again (the skin loads in one go, with the screen frozen), then start.
+TimeClamp.init = function (id, debugging) {
+    var waited = 0;    // half-seconds waited so far
+    var seen = -1;     // when the skin's controls first existed
+    var lastTick = -1;
+    var start = function () {
+        TimeClamp.initWhenSkinReady.call(TimeClamp, id, debugging);
+    };
+    var attempt = function () {
+        waited++;
+        if (seen < 0) {
+            var probe = engine.makeConnection("[Pioneered]", "prefs_btn", function () {});
+            if (probe) {
+                probe.disconnect();
+                seen = waited;
+            }
+        }
+        if (seen >= 0) {
+            var tick = engine.getValue("[App]", "gui_tick_50ms_period_s");
+            if ((lastTick >= 0 && tick > lastTick) || waited - seen >= 60) {
+                start();
+                return;
+            }
+            lastTick = tick;
+        } else if (waited >= 240) {
+            start();
+            return;
+        }
+        engine.beginTimer(500, attempt, true);
+    };
+    attempt();
+};
+
+// -- Jog feel per side, set from SSH with the jogfeel command (Pioneered) ----
+// CC 0x30 = left (decks 1/3), 0x31 = right (decks 2/4); 0-127 maps to a scale
+// of 0.5 to 2 on a log curve, 64 being 1 (one beat per full turn).
+TimeClamp.jogScale = function (channel, control, value) {
+    engine.setValue("[Pioneered]", control === 0x30 ? "jog_scale_l" : "jog_scale_r",
+            Math.pow(2, value / 127 * 2 - 1));
 };

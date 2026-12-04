@@ -1,0 +1,18 @@
+#!/bin/sh
+# djbox-snapshot [reason] -- save everything needed to find out why Mixxx froze or
+# the music stopped: what each Mixxx thread was doing, plus system and USB state.
+out=/var/log/djbox/incident-$(date +%Y%m%d-%H%M%S).txt
+pid=$(pgrep -x mixxx | head -n 1)
+{
+    echo "reason: ${1:-manual}   time: $(date)   uptime: $(uptime)"
+    echo "== temperature / throttling =="; vcgencmd measure_temp; vcgencmd get_throttled
+    echo "== memory =="; free -m
+    [ -n "$pid" ] && { echo "== Mixxx process =="; grep -E 'State|VmRSS|Threads' /proc/$pid/status; }
+    echo "== DDJ audio =="; for f in /proc/asound/card*/pcm0p/sub0/status; do echo "$f: $(head -n 1 $f)"; done
+    echo "== USB drop-outs since boot: $(dmesg | grep -c 'USB disconnect') =="; dmesg -T | tail -n 25
+    echo "== bridge =="; journalctl -u djbox-ddj-bridge -n 15 --no-pager
+    echo "== Mixxx log (warnings) =="; grep -h -E 'Warning|Critical' /home/dj/.mixxx/mixxx.log | tail -n 30
+    [ -n "$pid" ] && { echo "== what every Mixxx thread was doing =="
+        timeout 60 gdb -p "$pid" -batch -ex 'thread apply all bt 15' 2>/dev/null | grep -E '^(Thread|#)' | head -n 400; }
+} > "$out" 2>&1
+echo "snapshot saved: $out"

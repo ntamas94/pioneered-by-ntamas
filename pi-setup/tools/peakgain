@@ -1,0 +1,63 @@
+#!/usr/bin/python3
+"""peakgain         measure the true peak of every track in Mixxx's library (background-safe)
+peakgain apply   stop Mixxx, set each track's auto-gain from its peak, restart Mixxx
+
+With the trim at 12 o'clock, a track's loudest sample lands at peak_target
+(pioneered-controls.ini, 0.95 by default) of full scale.
+"""
+import json, os, re, sqlite3, subprocess, sys, time
+home = os.path.expanduser('~')
+DB = home + '/.mixxx/mixxxdb.sqlite'
+OUT = home + '/.mixxx/pioneered-peaks.json'
+CFG = home + '/.mixxx/mixxx.cfg'
+peaks = json.load(open(OUT)) if os.path.exists(OUT) else {}
+
+if len(sys.argv) > 1 and sys.argv[1] == 'apply':
+    import configparser
+    ini = configparser.ConfigParser()
+    ini.read(home + '/.mixxx/pioneered-controls.ini')
+    target = min(1.0, max(0.5, float(ini.get('General', 'peak_target', fallback='0.95'))))
+    sections, cur = {}, None
+    for line in open(CFG, encoding='utf-8', errors='replace').read().splitlines():
+        s = line.strip()
+        if s.startswith('[') and s.endswith(']'):
+            cur = sections.setdefault(s, {})
+        elif s and cur is not None:
+            k, _, v = s.partition(' ')
+            cur[k] = v
+    assert '[Config]' in sections, 'mixxx.cfg looks empty or damaged - not touching it'
+    rg = sections.setdefault('[ReplayGain]', {})
+    rg.update({'ReplayGainEnabled': '1', 'InitialReplayGainBoost': '0', 'InitialDefaultBoost': '0'})
+    subprocess.run(['pkill', '-KILL', '-x', 'mixxx'])  # so it cannot write its old values back
+    time.sleep(2)
+    with open(CFG, 'w', encoding='utf-8') as fh:
+        fh.write(''.join('%s\n%s\n\n' % (s, '\n'.join('%s %s' % kv for kv in i.items())) for s, i in sections.items()))
+        fh.flush(); os.fsync(fh.fileno())
+    db = sqlite3.connect(DB)
+    done = 0
+    with db:
+        for path, peak in peaks.items():
+            if peak > 0:
+                done += db.execute('UPDATE library SET replaygain=?, replaygain_peak=? WHERE location='
+                                   '(SELECT id FROM track_locations WHERE location=?)',
+                                   (target / peak, peak, path)).rowcount
+    print('auto-gain set from the peak for %d tracks; boosts back to 0 dB - Mixxx is restarting' % done)
+    sys.exit(0)
+
+db = sqlite3.connect('file:%s?mode=ro' % DB, uri=True)
+paths = [r[0] for r in db.execute('SELECT DISTINCT t.location FROM library l JOIN track_locations t '
+                                  'ON l.location=t.id WHERE l.mixxx_deleted=0')]
+db.close()
+todo = [p for p in paths if p not in peaks and os.path.exists(p)]
+print('%d tracks to measure (%d already done)' % (len(todo), len(peaks)), flush=True)
+for n, path in enumerate(todo, 1):
+    err = subprocess.run(['nice', '-n', '19', 'ffmpeg', '-hide_banner', '-nostats', '-i', path,
+                          '-map', '0:a:0', '-af', 'astats', '-f', 'null', '-'],
+                         capture_output=True, text=True).stderr
+    values = [float(v) for v in re.findall(r'Peak level dB: (-?[0-9.]+)', err)]
+    if values:
+        peaks[path] = 10 ** (max(values) / 20)
+    if n % 10 == 0 or n == len(todo):
+        json.dump(peaks, open(OUT, 'w'))
+        print('%d / %d measured' % (n, len(todo)), flush=True)
+print('done - run "peakgain apply" when nothing is playing')

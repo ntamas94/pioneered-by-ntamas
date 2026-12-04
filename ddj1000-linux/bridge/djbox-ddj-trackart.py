@@ -97,6 +97,9 @@ THEME = {
     "image": "",
     "badge": "",
     "badge_size": 22,
+    "title_size": 10,
+    "artist_size": 8,
+    "visible_height": 45,
 }
 try:
     with open(THEME_FILE) as _fh:
@@ -289,19 +292,21 @@ def label_tile(path, cover):
     try:
         font = ImageFont.truetype(
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-            11 if over_cover else 13)
+            11 if over_cover else int(THEME["title_size"]))
         small = ImageFont.truetype(
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 9)
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            9 if over_cover else int(THEME["artist_size"]))
     except OSError:
         font = small = ImageFont.load_default()
 
     rows = [(line, font) for line in
-            wrap(draw, title, font, 76, 2 if over_cover else 4)]
+            wrap(draw, title, font, 76, 2 if (over_cover or artist) else 3)]
     if artist:
         rows.append((fit(draw, artist, small, 76), small))
 
-    step = 12 if over_cover else 14
-    height = sum(step if face is font else 11 for _, face in rows) + 4
+    step = 12 if over_cover else int(THEME["title_size"]) + 2
+    small_step = 11 if over_cover else int(THEME["artist_size"]) + 2
+    height = sum(step if face is font else small_step for _, face in rows) + 4
 
     if over_cover:
         # Darken the band the text sits in, hard enough to read over anything.
@@ -311,12 +316,14 @@ def label_tile(path, cover):
                     (0, 80 - height))
         y = 80 - height + 2
     else:
-        y = (80 - height) // 2 + 2
+        # Pioneered: three of the screen's four layouts show only the top of
+        # the tile, so the name is centred in that part, not the whole tile.
+        y = max(1, (int(THEME["visible_height"]) - height) // 2 + 2)
 
     for line, face in rows:
         x = max(1, (80 - draw.textlength(line, font=face)) // 2)
         draw.text((x, y), line, fill=tuple(THEME["text"]), font=face)
-        y += step if face is font else 11
+        y += step if face is font else small_step
 
     # A small mark in the top corner, over whatever is behind it. Transparency
     # is honoured, so a PNG with an alpha channel sits on the cover cleanly.
@@ -371,6 +378,68 @@ def artwork_payload(path):
     return None
 
 
+# Pioneered: band colours for the jog waveform, set by "style" in the theme's
+# "waveform" section. "density" is the stock look, coloured by loudness. "rgb"
+# mixes the low, mid and high colours by how much of each band a column holds.
+# "3band" draws the outer layer in the low colour and the core in the mid
+# colour, turning toward the high colour where the highs lead, sized by how
+# much of the column is above the bass.
+_WAVE = THEME.get("waveform") or {}
+JOG_STYLE = str(_WAVE.get("style", "density")).lower()
+BAND_COLOURS = (hex_rgb(_WAVE.get("low"), (0x1d, 0x5f, 0xe6)),
+                hex_rgb(_WAVE.get("mid"), (0xf0, 0x9a, 0x28)),
+                hex_rgb(_WAVE.get("high"), (0xf5, 0xea, 0xd6)))
+BAND_LIFT = float(_WAVE.get("lift", 0.35))
+BAND_GAIN = float(_WAVE.get("band_gain", 0.9))   # core size, from above-the-bass share
+HIGH_BIAS = float(_WAVE.get("high_bias", 2.0))   # higher keeps the core orange longer
+
+
+def band_levels(path):
+    """Per-column loudness of the low, mid and high bands, each scaled to its own loudest."""
+    graph = ("aformat=channel_layouts=mono,aresample=16000,asplit=3[a][b][c];"
+             "[a]lowpass=f=200[l];[b]highpass=f=200,lowpass=f=2500[m];"
+             "[c]highpass=f=2500[h];[l][m][h]join=inputs=3:channel_layout=3.0")
+    try:
+        raw = subprocess.run(["ffmpeg", "-v", "quiet", "-i", path, "-vn", "-filter_complex", graph,
+                              "-f", "s16le", "-"], stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, timeout=180).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    frames = len(raw) // 6
+    if frames < COLUMNS:
+        return None
+    per = frames // COLUMNS
+    step = max(1, per // 300)
+    levels = []
+    for col in range(COLUMNS):
+        acc = [0.0, 0.0, 0.0]
+        n = 0
+        for frame in range(col * per, (col + 1) * per, step):
+            low, mid, high = struct.unpack_from("<hhh", raw, frame * 6)
+            acc[0] += low * low
+            acc[1] += mid * mid
+            acc[2] += high * high
+            n += 1
+        levels.append([math.sqrt(v / max(n, 1)) for v in acc])
+    tops = [max(c[k] for c in levels) or 1.0 for k in range(3)]
+    return [tuple(c[k] / tops[k] for k in range(3)) for c in levels]
+
+
+def band_colour(levels, outer, inner):
+    """The colour token and core height for one column, from its band levels."""
+    low, mid, high = levels
+    if JOG_STYLE == "rgb":
+        mixed = [low * x + mid * y + high * z for x, y, z in zip(*BAND_COLOURS)]
+        top = max(mixed) or 1.0
+        colour = tuple(min(255, round(v / top * 255)) for v in mixed)
+        return token(colour, mix(colour, WHITE, BAND_LIFT)), inner
+    share = (mid + high) / ((low + mid + high) or 1.0)
+    lead = (high / ((mid + high) or 1.0)) ** HIGH_BIAS
+    core = mix(BAND_COLOURS[1], BAND_COLOURS[2], lead)
+    inner = max(1, min(outer, round(outer * min(1.0, share * BAND_GAIN))))
+    return token(BAND_COLOURS[0], core), inner
+
+
 def waveform_payload(path):
     """A 600-column overview of the whole track."""
     try:
@@ -406,13 +475,18 @@ def waveform_payload(path):
 
     ceiling = max(peaks) or 1
     body = bytearray([0x80])
-    for peak, rms in zip(peaks, rms_values):
+    bands = band_levels(path) if JOG_STYLE in ("rgb", "3band") else None
+    for col, (peak, rms) in enumerate(zip(peaks, rms_values)):
         outer = max(1, min(MAX_HEIGHT, round(peak / ceiling * MAX_HEIGHT)))
         # The core is drawn from the RMS rather than the peak, and lifted so
         # the spread of core-to-peak ratios lands where rekordbox's does --
         # which is what picks the colour.
         inner = max(1, min(outer, round(rms / ceiling * MAX_HEIGHT * CORE_GAIN)))
-        body += colour_for(outer, inner / outer) + bytes([outer, inner, 0x00])
+        if bands:
+            colour, inner = band_colour(bands[col], outer, inner)
+        else:
+            colour = colour_for(outer, inner / outer)
+        body += colour + bytes([outer, inner, 0x00])
     return bytes(body)
 
 

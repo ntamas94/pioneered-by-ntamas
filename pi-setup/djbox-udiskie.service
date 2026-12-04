@@ -1,0 +1,12 @@
+[Unit]
+Description=Automount USB drives for the DJ box
+After=udisks2.service
+Wants=udisks2.service
+
+[Service]
+User=dj
+ExecStart=/usr/bin/udiskie --automount --no-notify --no-tray --no-file-manager
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

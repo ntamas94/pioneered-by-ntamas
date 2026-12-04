@@ -1,0 +1,3144 @@
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-11-11 00:03:02.000000000 -0800
++++ b/CMakeLists.txt	2026-11-17 16:28:22.259400808 -0800
+@@ -1109,6 +1109,7 @@
+   src/preferences/dialog/dlgprefsounditem.ui
+   src/preferences/dialog/dlgprefvinyldlg.ui
+   src/preferences/dialog/dlgprefwaveform.cpp
++  src/preferences/dialog/dlgprefpioneered.cpp
+   src/preferences/dialog/dlgprefwaveformdlg.ui
+   src/preferences/effectchainpresetlistmodel.cpp
+   src/preferences/effectmanifesttablemodel.cpp
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/analyzer/analyzerebur128.cpp b/src/analyzer/analyzerebur128.cpp
+--- a/src/analyzer/analyzerebur128.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/analyzer/analyzerebur128.cpp	2026-11-19 10:21:03.269630953 -0800
+@@ -1,5 +1,9 @@
+ #include "analyzer/analyzerebur128.h"
+ 
++#include <QDir>
++#include <QSettings>
++#include <algorithm>
++
+ #include <QtDebug>
+ 
+ #include "analyzer/analyzertrack.h"
+@@ -10,6 +14,16 @@
+ 
+ namespace {
+ constexpr double kReplayGain2ReferenceLUFS = -18;
++
++// Pioneered: the fraction of full scale a track's loudest sample is set to
++// with the trim at 12 o'clock, from pioneered-controls.ini (peak_target).
++double pioneeredPeakTarget() {
++    QSettings ini(QDir::homePath() + QStringLiteral("/.mixxx/pioneered-controls.ini"),
++            QSettings::IniFormat);
++    bool ok = false;
++    const double target = ini.value(QStringLiteral("peak_target"), 0.95).toDouble(&ok);
++    return ok ? std::clamp(target, 0.5, 1.0) : 0.95;
++}
+ } // anonymous namespace
+ 
+ AnalyzerEbur128::AnalyzerEbur128(UserSettingsPointer pConfig)
+@@ -33,7 +47,7 @@
+     m_pState = ebur128_init(
+             mixxx::kAnalysisChannels,
+             sampleRate,
+-            EBUR128_MODE_I);
++            EBUR128_MODE_I | EBUR128_MODE_SAMPLE_PEAK);
+     return m_pState != nullptr;
+ }
+ 
+@@ -79,9 +93,24 @@
+         return;
+     }
+ 
++    // Pioneered: level by the loudest moment rather than the average, so that
++    // with the trim at 12 o'clock and the EQ flat the highest sample lands at
++    // pioneeredPeakTarget() of full scale and a single deck cannot redline.
++    double peak = 0.0;
++    for (unsigned int channel = 0; channel < m_pState->channels; ++channel) {
++        double channelPeak = 0.0;
++        if (ebur128_sample_peak(m_pState, channel, &channelPeak) == EBUR128_SUCCESS) {
++            peak = std::max(peak, channelPeak);
++        }
++    }
+     const double fReplayGain2 = kReplayGain2ReferenceLUFS - averageLufs;
+     mixxx::ReplayGain replayGain(pTrack->getReplayGain());
+-    replayGain.setRatio(db2ratio(fReplayGain2));
++    if (peak > 0.0) {
++        replayGain.setRatio(pioneeredPeakTarget() / peak);
++        replayGain.setPeak(static_cast<CSAMPLE>(peak));
++    } else {
++        replayGain.setRatio(db2ratio(fReplayGain2));
++    }
+     pTrack->setReplayGain(replayGain);
+     qDebug() << "ReplayGain 2.0 (libebur128) result is" << fReplayGain2
+              << "dB for" << pTrack->getFileInfo();
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/effects/backends/builtin/echoeffect.cpp b/src/effects/backends/builtin/echoeffect.cpp
+--- a/src/effects/backends/builtin/echoeffect.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/effects/backends/builtin/echoeffect.cpp	2026-11-10 23:21:09.462324546 -0800
+@@ -194,10 +194,14 @@
+             bufferedSampleRight *= frac;
+             bufferedSampleLeft += pGroupState->delay_buf[prev_read_position] * (1 - frac);
+             bufferedSampleRight += pGroupState->delay_buf[prev_read_position + 1] * (1 - frac);
+-            incrementRing(&prev_read_position,
+-                    engineParameters.channelCount(),
+-                    pGroupState->delay_buf.size());
+         }
++        // Pioneered (from BiteDJ): both read heads advance every frame. Advancing
++        // the old one only while they differ let it fall a frame behind, and
++        // the rest of the buffer then crossfaded adjacent samples -- a low-pass
++        // smear on every repeat.
++        incrementRing(&prev_read_position,
++                engineParameters.channelCount(),
++                pGroupState->delay_buf.size());
+         incrementRing(&read_position,
+                 engineParameters.channelCount(),
+                 pGroupState->delay_buf.size());
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/effects/backends/builtin/pitchshifteffect.cpp b/src/effects/backends/builtin/pitchshifteffect.cpp
+--- a/src/effects/backends/builtin/pitchshifteffect.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/effects/backends/builtin/pitchshifteffect.cpp	2026-11-19 12:45:59.918239889 -0800
+@@ -1,5 +1,8 @@
+ #include "effects/backends/builtin/pitchshifteffect.h"
+ 
++#include <algorithm>
++#include <vector>
++
+ #include <rubberband/RubberBandStretcher.h>
+ 
+ #include <QString>
+@@ -14,6 +17,7 @@
+ static const QString kPitchParameterId = QStringLiteral("pitch");
+ static const QString kRangeParameterId = QStringLiteral("range");
+ static const QString kSemitonesModeParameterId = QStringLiteral("semitonesMode");
++static const QString kBlendParameterId = QStringLiteral("pioneered_blend");
+ static const QString kFormantPreservingParameterId = QStringLiteral("formantPreserving");
+ } // anonymous namespace
+ 
+@@ -44,12 +48,39 @@
+     m_pRubberBand = std::make_unique<RubberBand::RubberBandStretcher>(
+             engineParameters.sampleRate(),
+             engineParameters.channelCount(),
+-            RubberBand::RubberBandStretcher::OptionProcessRealTime);
++            // Pioneered: HighConsistency so the pitch can leave and return to
++            // normal without a click, and a short window so it follows fast
++            // knob moves with less delay.
++            RubberBand::RubberBandStretcher::OptionProcessRealTime |
++                    RubberBand::RubberBandStretcher::OptionPitchHighConsistency |
++                    RubberBand::RubberBandStretcher::OptionWindowShort);
+ 
+     // Set the maximum number of frames that will be ever passing into a single
+     // RubberBand::RubberBandStretcher::process call.
+     m_pRubberBand->setMaxProcessSize(engineParameters.framesPerBuffer());
+     m_pRubberBand->setTimeRatio(1.0);
++
++    // Pioneered: warm the stretcher up here, off the audio thread -- run some
++    // silence through it so its first real block doesn't pay for setting up,
++    // then clear it.
++    {
++        const size_t frames = engineParameters.framesPerBuffer();
++        std::vector<float> silence(frames, 0.0f);
++        std::vector<float> out0(frames), out1(frames);
++        const float* in[2] = {silence.data(), silence.data()};
++        float* out[2] = {out0.data(), out1.data()};
++        for (int i = 0; i < 16; ++i) {
++            m_pRubberBand->process(in, frames, false);
++            int avail;
++            while ((avail = m_pRubberBand->available()) > 0) {
++                m_pRubberBand->retrieve(out, std::min(static_cast<size_t>(avail), frames));
++            }
++        }
++        m_pRubberBand->reset();
++    }
++    m_wetL.assign(32768, 0.0f);
++    m_wetR.assign(32768, 0.0f);
++    clearWet();
+ };
+ 
+ // static
+@@ -102,6 +133,17 @@
+     semitonesMode->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
+     semitonesMode->setRange(0, 1, 1);
+ 
++    // Pioneered: how much of the pitched sound is heard. It glides to a new
++    // setting over about a tenth of a second, so switching it is a blend.
++    EffectManifestParameterPointer blend = pManifest->addParameter();
++    blend->setId(kBlendParameterId);
++    blend->setName(QObject::tr("Blend"));
++    blend->setShortName(QObject::tr("Blend"));
++    blend->setDescription(QObject::tr("How much of the pitched sound is heard."));
++    blend->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
++    blend->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
++    blend->setRange(0.0, 1.0, 1.0);
++
+     EffectManifestParameterPointer formantPreserving = pManifest->addParameter();
+     formantPreserving->setId(kFormantPreservingParameterId);
+     formantPreserving->setName(QObject::tr("Formant"));
+@@ -123,6 +165,7 @@
+     m_pRangeParameter = parameters.value(kRangeParameterId);
+     m_pSemitonesModeParameter = parameters.value(kSemitonesModeParameterId);
+     m_pFormantPreservingParameter = parameters.value(kFormantPreservingParameterId);
++    m_pBlendParameter = parameters.value(kBlendParameterId);
+ }
+ 
+ void PitchShiftEffect::processChannel(
+@@ -133,7 +176,10 @@
+         const EffectEnableState enableState,
+         const GroupFeatureState& groupFeatures) {
+     Q_UNUSED(groupFeatures);
+-    Q_UNUSED(enableState);
++    // Pioneered: each switch-on starts from the dry sound with an empty queue.
++    if (enableState == EffectEnableState::Enabling) {
++        pState->clearWet();
++    }
+ 
+     DEBUG_ASSERT(engineParameters.framesPerBuffer() <= pState->m_retrieveBuffer[0].size());
+ 
+@@ -223,30 +269,55 @@
+ 
+     pState->m_pRubberBand->setPitchScale(pitch);
+ 
++    const SINT frames = engineParameters.framesPerBuffer();
+     SampleUtil::deinterleaveBuffer(
+             pState->m_retrieveBuffer[0].data(),
+             pState->m_retrieveBuffer[1].data(),
+             pInput,
+-            engineParameters.framesPerBuffer());
++            frames);
+ 
+     CSAMPLE* retrieveBuffers[2]{pState->m_retrieveBuffer[0].data(),
+             pState->m_retrieveBuffer[1].data()};
+-    pState->m_pRubberBand->process(
+-            retrieveBuffers,
+-            engineParameters.framesPerBuffer(),
+-            false);
+-
+-    SINT framesAvailable = pState->m_pRubberBand->available();
+-    SINT framesToRead = math_min(
+-            framesAvailable,
+-            engineParameters.framesPerBuffer());
++    pState->m_pRubberBand->process(retrieveBuffers, frames, false);
+ 
+-    SINT receivedFrames = pState->m_pRubberBand->retrieve(
+-            retrieveBuffers,
+-            framesToRead);
++    // Pioneered: Rubber Band hands back audio in uneven amounts, sometimes less
++    // than a whole block, and the original code left the rest of the block
++    // unwritten -- the occasional pop. Everything it returns goes into a queue,
++    // and the output only draws on it once it holds a safety margin.
++    SINT available;
++    while ((available = pState->m_pRubberBand->available()) > 0) {
++        const SINT received = pState->m_pRubberBand->retrieve(
++                retrieveBuffers, math_min(available, frames));
++        if (received <= 0) {
++            break;
++        }
++        pState->pushWet(retrieveBuffers[0], retrieveBuffers[1], received);
++    }
++    if (!pState->m_wetReady && pState->wetQueued() >= frames * 2) {
++        pState->m_wetReady = true;
++    }
+ 
+-    SampleUtil::interleaveBuffer(pOutput,
+-            pState->m_retrieveBuffer[0].data(),
+-            pState->m_retrieveBuffer[1].data(),
+-            receivedFrames);
++    // The blend glides towards its setting over about a tenth of a second, so
++    // the pitched sound comes in and goes out as a crossfade, never a jump.
++    const CSAMPLE target = pState->m_wetReady
++            ? static_cast<CSAMPLE>(m_pBlendParameter ? m_pBlendParameter->value() : 1.0)
++            : 0.0f;
++    const CSAMPLE step = 1.0f / (0.1f * static_cast<CSAMPLE>(engineParameters.sampleRate().value()));
++    for (SINT i = 0; i < frames; ++i) {
++        CSAMPLE wetL = 0;
++        CSAMPLE wetR = 0;
++        if (pState->m_wetReady && pState->wetQueued() > 0) {
++            pState->popWet(&wetL, &wetR);
++        }
++        CSAMPLE& g = pState->m_blend;
++        if (g < target) {
++            g = math_min(target, g + step);
++        } else if (g > target) {
++            g = math_max(target, g - step);
++        }
++        const CSAMPLE dryL = pInput[2 * i];
++        const CSAMPLE dryR = pInput[2 * i + 1];
++        pOutput[2 * i] = dryL * (1 - g) + wetL * g;
++        pOutput[2 * i + 1] = dryR * (1 - g) + wetR * g;
++    }
+ }
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/effects/backends/builtin/pitchshifteffect.h b/src/effects/backends/builtin/pitchshifteffect.h
+--- a/src/effects/backends/builtin/pitchshifteffect.h	2026-11-11 00:03:03.000000000 -0800
++++ b/src/effects/backends/builtin/pitchshifteffect.h	2026-11-19 12:45:59.917325376 -0800
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <QMap>
++#include <vector>
+ 
+ #include "effects/backends/effectprocessor.h"
+ #include "util/class.h"
+@@ -21,6 +22,42 @@
+ 
+     std::unique_ptr<RubberBand::RubberBandStretcher> m_pRubberBand;
+     mixxx::SampleBuffer m_retrieveBuffer[2];
++
++    // Pioneered: a queue for the pitched audio, which Rubber Band returns in
++    // uneven amounts, and the current blend between it and the dry sound.
++    std::vector<CSAMPLE> m_wetL, m_wetR;
++    SINT m_wetHead = 0;
++    SINT m_wetCount = 0;
++    bool m_wetReady = false;
++    CSAMPLE m_blend = 0;
++    SINT wetQueued() const {
++        return m_wetCount;
++    }
++    void pushWet(const CSAMPLE* l, const CSAMPLE* r, SINT n) {
++        const SINT cap = static_cast<SINT>(m_wetL.size());
++        for (SINT i = 0; i < n; ++i) {
++            if (m_wetCount == cap) {
++                m_wetHead = (m_wetHead + 1) % cap;
++                --m_wetCount;
++            }
++            const SINT tail = (m_wetHead + m_wetCount) % cap;
++            m_wetL[tail] = l[i];
++            m_wetR[tail] = r[i];
++            ++m_wetCount;
++        }
++    }
++    void popWet(CSAMPLE* l, CSAMPLE* r) {
++        *l = m_wetL[m_wetHead];
++        *r = m_wetR[m_wetHead];
++        m_wetHead = (m_wetHead + 1) % static_cast<SINT>(m_wetL.size());
++        --m_wetCount;
++    }
++    void clearWet() {
++        m_wetHead = 0;
++        m_wetCount = 0;
++        m_wetReady = false;
++        m_blend = 0;
++    }
+ };
+ 
+ class PitchShiftEffect final : public EffectProcessorImpl<PitchShiftGroupState> {
+@@ -52,6 +89,7 @@
+     EngineEffectParameterPointer m_pRangeParameter;
+     EngineEffectParameterPointer m_pSemitonesModeParameter;
+     EngineEffectParameterPointer m_pFormantPreservingParameter;
++    EngineEffectParameterPointer m_pBlendParameter;
+ 
+     DISALLOW_COPY_AND_ASSIGN(PitchShiftEffect);
+ };
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/engine/controls/ratecontrol.cpp b/src/engine/controls/ratecontrol.cpp
+--- a/src/engine/controls/ratecontrol.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/engine/controls/ratecontrol.cpp	2026-11-17 16:34:26.246605501 -0800
+@@ -1,5 +1,10 @@
+ #include "engine/controls/ratecontrol.h"
+ 
++#include <QDir>
++#include <QSettings>
++#include <algorithm>
++#include <atomic>
++
+ #include <QtDebug>
+ 
+ #include "control/controlobject.h"
+@@ -30,6 +35,31 @@
+ const double RateControl::kWheelMultiplier = 40.0;
+ const double RateControl::kPausedJogMultiplier = 18.0;
+ 
++namespace {
++// Pioneered: jog bend smoothing, in audio buffers. Mixxx's own 25 buffers is
++// about half a second at this box's buffer size, which turns a nudge into a
++// slow lean that keeps going after the hand stops. Read once from
++// pioneered-controls.ini (jog_smoothing) and changed live from Preferences.
++std::atomic<int> s_pioneeredJogSmoothing{0};
++
++int pioneeredJogSmoothing() {
++    int value = s_pioneeredJogSmoothing.load();
++    if (value <= 0) {
++        QSettings ini(QDir::homePath() + QStringLiteral("/.mixxx/pioneered-controls.ini"),
++                QSettings::IniFormat);
++        bool ok = false;
++        value = ini.value(QStringLiteral("jog_smoothing"), 4).toInt(&ok);
++        value = ok ? std::clamp(value, 1, 25) : 4;
++        s_pioneeredJogSmoothing.store(value);
++    }
++    return value;
++}
++} // namespace
++
++void RateControl::setPioneeredJogSmoothing(int buffers) {
++    s_pioneeredJogSmoothing.store(std::clamp(buffers, 1, 25));
++}
++
+ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
+         : EngineControl(group, pConfig),
+           m_pBpmControl(nullptr),
+@@ -197,7 +227,8 @@
+     m_pScratch2Scratching->set(1.0);
+ 
+     // FIXME: This should be dependent on sample rate/block size or something
+-    m_pJogFilter->setFilterLength(25);
++    m_iPioneeredJogSmoothing = pioneeredJogSmoothing();
++    m_pJogFilter->setFilterLength(m_iPioneeredJogSmoothing);
+ 
+ //     // Update Internal Settings
+ //     // Set Pitchbend Mode
+@@ -371,6 +402,12 @@
+     constexpr double jogSensitivity = 0.1; // Nudges during playback
+     double jogValue = m_pJog->get();
+ 
++    const int smoothing = pioneeredJogSmoothing();
++    if (smoothing != m_iPioneeredJogSmoothing) {
++        m_iPioneeredJogSmoothing = smoothing;
++        m_pJogFilter->setFilterLength(smoothing);
++    }
++
+     // Since m_pJog is an accumulator, reset it since we've used its value.
+     if (jogValue != 0.) {
+         m_pJog->set(0.);
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/engine/controls/ratecontrol.h b/src/engine/controls/ratecontrol.h
+--- a/src/engine/controls/ratecontrol.h	2026-11-11 00:03:03.000000000 -0800
++++ b/src/engine/controls/ratecontrol.h	2026-11-17 16:28:22.270859301 -0800
+@@ -22,6 +22,9 @@
+ class RateControl : public EngineControl {
+     Q_OBJECT
+ public:
++    // Pioneered: jog bend smoothing in audio buffers, changed live from Preferences.
++    static void setPioneeredJogSmoothing(int buffers);
++
+   RateControl(const QString& group, UserSettingsPointer pConfig);
+ 
+   // Enumerations which hold the state of the pitchbend buttons.
+@@ -142,6 +145,7 @@
+ 
+   std::unique_ptr<ControlObject> m_pJog;
+   std::unique_ptr<Rotary> m_pJogFilter;
++  mutable int m_iPioneeredJogSmoothing = 25;
+ 
+   ControlObject* m_pVCEnabled;
+   ControlObject* m_pVCScratching;
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/basetracktablemodel.cpp b/src/library/basetracktablemodel.cpp
+--- a/src/library/basetracktablemodel.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/basetracktablemodel.cpp	2026-11-25 23:00:42.522592236 -0800
+@@ -1,4 +1,15 @@
+ #include "library/basetracktablemodel.h"
++#include "library/tabledelegates/pioneeredwaveformdelegate.h"
++
++namespace {
++// Pioneered: find a column by its name, not by the column cache's number. In
++// some lists (rekordbox playlists) the cache's numbers are a column off, which
++// put the Preview drawer on Artist and the cover-art drawer on Title.
++bool pioneeredColumnIs(const QAbstractItemModel& model, int index, const char* name) {
++    return model.headerData(index, Qt::Horizontal, TrackModel::kHeaderNameRole).toString() ==
++            QLatin1String(name);
++}
++} // namespace
+ 
+ #include <QBuffer>
+ #include <QGuiApplication>
+@@ -326,22 +337,22 @@
+             [this](QColor col) {
+                 m_trackMissingColor = col;
+             });
+-    if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_RATING)) {
++    if (pioneeredColumnIs(*this, index, "rating")) {
+         return new StarDelegate(pTableView);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BPM)) {
++    } else if (pioneeredColumnIs(*this, index, "bpm")) {
+         return new BPMDelegate(pTableView);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_TIMESPLAYED)) {
++    } else if (pioneeredColumnIs(*this, index, "timesplayed")) {
+         return new CheckboxDelegate(pTableView, QStringLiteral("LibraryPlayedCheckbox"));
+     } else if (PlayerInfo::instance().numPreviewDecks() > 0 &&
+-            index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_PREVIEW)) {
+-        return new PreviewButtonDelegate(pTableView, index);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COMMENT)) {
++            pioneeredColumnIs(*this, index, "preview")) {
++        return new PioneeredWaveformDelegate(pTableView);
++    } else if (pioneeredColumnIs(*this, index, "comment")) {
+         return new MultiLineEditDelegate(pTableView);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_TRACKLOCATIONSTABLE_LOCATION)) {
++    } else if (pioneeredColumnIs(*this, index, "location")) {
+         return new LocationDelegate(pTableView);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COLOR)) {
++    } else if (pioneeredColumnIs(*this, index, "color")) {
+         return new ColorDelegate(pTableView);
+-    } else if (index == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COVERART)) {
++    } else if (pioneeredColumnIs(*this, index, "coverart")) {
+         auto* pCoverArtDelegate =
+                 new CoverArtDelegate(pTableView);
+         // WLibraryTableView -> CoverArtDelegate
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/browse/browsetablemodel.cpp b/src/library/browse/browsetablemodel.cpp
+--- a/src/library/browse/browsetablemodel.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/browse/browsetablemodel.cpp	2026-11-11 20:20:47.417409382 -0800
+@@ -1,4 +1,5 @@
+ #include "library/browse/browsetablemodel.h"
++#include "library/tabledelegates/pioneeredwaveformdelegate.h"
+ 
+ #include <QMessageBox>
+ #include <QMimeData>
+@@ -527,7 +528,7 @@
+     WLibraryTableView* pTableView = qobject_cast<WLibraryTableView*>(pParent);
+     DEBUG_ASSERT(pTableView);
+     if (PlayerInfo::instance().numPreviewDecks() > 0 && i == COLUMN_PREVIEW) {
+-        return new PreviewButtonDelegate(pTableView, i);
++        return new PioneeredWaveformDelegate(pTableView);
+     }
+     return nullptr;
+ }
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/librarycontrol.cpp b/src/library/librarycontrol.cpp
+--- a/src/library/librarycontrol.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/librarycontrol.cpp	2026-11-08 08:38:08.249808405 -0800
+@@ -1,5 +1,10 @@
+ #include "library/librarycontrol.h"
+ 
++#include <QTimer>
++
++#include "control/controlobject.h"
++#include "library/sidebarmodel.h"
++
+ #include <QApplication>
+ #include <QKeyEvent>
+ #include <QModelIndex>
+@@ -1016,18 +1021,38 @@
+     }
+ 
+     switch (m_focusedWidget) {
+-    case FocusWidget::Sidebar:
+-        // Focus the library if this is a leaf node in the tree
+-        // Note that Tracks and AutoDJ always return 'false':
+-        // expanding those root items via controllers is considered dispensable
+-        // because the subfeatures' actions can't be accessed by controllers anyway.
+-        if (m_pSidebarWidget->isLeafNodeSelected()) {
+-            setLibraryFocus(FocusWidget::TracksTable);
+-        } else {
+-            // Otherwise toggle the sidebar item expanded state
++    case FocusWidget::Sidebar: {
++        // Pioneered: anything with items under it opens or closes, even when it
++        // has a track list of its own (a rekordbox USB, say). An item with
++        // nothing under it is opened: activated, and its track list brought
++        // forward. In a skin that hides the tree to show the list, the tree is
++        // hidden first and the list focused once it is on screen.
++        const QModelIndex index = m_pSidebarWidget->currentIndex();
++        if (!index.isValid()) {
++            return;
++        }
++        if (index.model()->hasChildren(index)) {
+             m_pSidebarWidget->toggleSelectedItem();
++            return;
++        }
++        m_pSidebarWidget->toggleSelectedItem(); // activates it
++        // A top-level item with no track list of its own (rekordbox before its
++        // devices have loaded, say) is only activated, so its loading starts.
++        // Anything else with nothing under it -- a playlist -- opens.
++        const auto* pModel = qobject_cast<const SidebarModel*>(index.model());
++        if (!index.parent().isValid() && pModel && !pModel->hasTrackTable(index)) {
++            return;
+         }
++        const ConfigKey sidebarVisible(
++                QStringLiteral("[Sidebar]"), QStringLiteral("sidebar_visible"));
++        if (ControlObject::exists(sidebarVisible)) {
++            ControlObject::set(sidebarVisible, 0);
++        }
++        QTimer::singleShot(100, this, [this] {
++            setLibraryFocus(FocusWidget::TracksTable);
++        });
+         return;
++    }
+     case FocusWidget::TracksTable: {
+         WTrackTableView* pTrackTableView = m_pLibraryWidget->getCurrentTrackTableView();
+         if (pTrackTableView) {
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/recording/recordingfeature.cpp b/src/library/recording/recordingfeature.cpp
+--- a/src/library/recording/recordingfeature.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/recording/recordingfeature.cpp	2026-12-03 11:48:02.160127241 -0800
+@@ -3,6 +3,10 @@
+ #include "controllers/keyboard/keyboardeventfilter.h"
+ #include "library/browse/foldertreemodel.h"
+ #include "library/recording/dlgrecording.h"
++#include "library/library.h"
++#include "control/controlobject.h"
++
++#include <QDir>
+ #include "moc_recordingfeature.cpp"
+ #include "widget/wlibrary.h"
+ 
+@@ -17,7 +21,18 @@
+         RecordingManager* pRecordingManager)
+         : LibraryFeature(pLibrary, pConfig, QStringLiteral("recordings")),
+           m_pRecordingManager(pRecordingManager),
+-          m_pSidebarModel(new FolderTreeModel(this)) {
++          m_pSidebarModel(new FolderTreeModel(this)),
++          m_browseModel(this, pLibrary->trackCollectionManager(), pRecordingManager),
++          m_proxyModel(&m_browseModel, true) {
++    // Set up the same way the Computer browser sets up its folder list.
++    m_proxyModel.setFilterCaseSensitivity(Qt::CaseInsensitive);
++    m_proxyModel.setSortCaseSensitivity(Qt::CaseInsensitive);
++    m_proxyModel.setSortRole(Qt::UserRole);
++    m_proxyModel.setDynamicSortFilter(true);
++}
++
++RecordingFeature::~RecordingFeature() {
++    m_browseModel.releaseBrowseThread();
+ }
+ 
+ QVariant RecordingFeature::title() {
+@@ -66,8 +81,20 @@
+ }
+ 
+ void RecordingFeature::activate() {
+-    emit refreshBrowseModel();
+-    emit switchToView(kViewName);
+-    emit requestRestoreSearch();
++    // Pioneered: show the recordings in the main track list -- the same list
++    // the Computer browser uses -- instead of the separate recordings page.
++    QString dir = m_pConfig->getValueString(
++            ConfigKey(QStringLiteral("[Recording]"), QStringLiteral("Directory")));
++    if (dir.isEmpty()) {
++        dir = QDir::homePath() + QStringLiteral("/Music/Mixxx/Recordings");
++    }
++    auto dirInfo = mixxx::FileInfo(dir);
++    auto dirAccess = mixxx::FileAccess(dirInfo);
++    m_browseModel.setPath(std::move(dirAccess));
++    emit showTrackModel(&m_proxyModel);
+     emit enableCoverArtDisplay(false);
++    // Pioneered: go straight to the track list, as a tap on a folder does.
++    ControlObject::set(
++            ConfigKey(QStringLiteral("[Sidebar]"), QStringLiteral("sidebar_visible")),
++            0.0);
+ }
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/recording/recordingfeature.h b/src/library/recording/recordingfeature.h
+--- a/src/library/recording/recordingfeature.h	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/recording/recordingfeature.h	2026-12-03 11:38:09.283341192 -0800
+@@ -2,6 +2,8 @@
+ 
+ #include "preferences/usersettings.h"
+ #include "library/libraryfeature.h"
++#include "library/browse/browsetablemodel.h"
++#include "library/proxytrackmodel.h"
+ 
+ class RecordingManager;
+ class FolderTreeModel;
+@@ -12,7 +14,7 @@
+     RecordingFeature(Library* parent,
+                      UserSettingsPointer pConfig,
+                      RecordingManager* pRecordingManager);
+-    ~RecordingFeature() override = default;
++    ~RecordingFeature() override;
+ 
+     QVariant title() override;
+ 
+@@ -33,4 +35,8 @@
+     RecordingManager* const m_pRecordingManager;
+ 
+     FolderTreeModel* m_pSidebarModel;
++
++    // Pioneered: the recordings, shown in the main track list.
++    BrowseTableModel m_browseModel;
++    ProxyTrackModel m_proxyModel;
+ };
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/rekordbox/rekordboxfeature.cpp b/src/library/rekordbox/rekordboxfeature.cpp
+--- a/src/library/rekordbox/rekordboxfeature.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/rekordbox/rekordboxfeature.cpp	2026-11-25 23:26:39.062071575 -0800
+@@ -1,5 +1,15 @@
+ #include "library/rekordbox/rekordboxfeature.h"
+ 
++#include <QDir>
++#include <QFileSystemWatcher>
++#include <QTimer>
++
++namespace {
++// Pioneered: open a stick found by a scan the user didn't ask for one by one.
++bool s_pioneeredAutoOpen = false;
++bool s_pioneeredOpening = false;
++} // namespace
++
+ #include <mp3guessenc.h>
+ #include <rekordbox_anlz.h>
+ #include <rekordbox_pdb.h>
+@@ -1486,6 +1496,36 @@
+ void RekordboxFeature::activate() {
+     qDebug() << "RekordboxFeature::activate()";
+ 
++    // Pioneered: rescan for sticks by itself whenever a drive is mounted or
++    // unmounted (udisks adds or removes a folder under /media/<user>), and open
++    // a newly found stick to its playlists. Tapping this entry still rescans.
++    static bool pioneeredWatching = false;
++    if (!pioneeredWatching) {
++        pioneeredWatching = true;
++        auto* pWatcher = new QFileSystemWatcher(this);
++        const QString mediaDir = QStringLiteral("/media/") + QString::fromLocal8Bit(qgetenv("USER"));
++        pWatcher->addPath(QStringLiteral("/media"));
++        if (QDir(mediaDir).exists()) {
++            pWatcher->addPath(mediaDir);
++        }
++        auto* pSettle = new QTimer(this);
++        pSettle->setSingleShot(true);
++        pSettle->setInterval(2500);
++        connect(pWatcher, &QFileSystemWatcher::directoryChanged, pSettle, qOverload<>(&QTimer::start));
++        connect(pSettle, &QTimer::timeout, this, [this, pWatcher, mediaDir]() {
++            if (QDir(mediaDir).exists() && !pWatcher->directories().contains(mediaDir)) {
++                pWatcher->addPath(mediaDir);
++            }
++            if (m_devicesFutureWatcher.isRunning()) {
++                return;
++            }
++            s_pioneeredAutoOpen = true;
++            m_devicesFuture = QtConcurrent::run(findRekordboxDevices);
++            m_devicesFutureWatcher.setFuture(m_devicesFuture);
++        });
++    }
++    s_pioneeredAutoOpen = true;
++
+     // Let a worker thread do the XML parsing
+     m_devicesFuture = QtConcurrent::run(findRekordboxDevices);
+     m_devicesFutureWatcher.setFuture(m_devicesFuture);
+@@ -1608,7 +1648,13 @@
+ 
+         if (!childrenToAdd.empty()) {
+             m_pSidebarModel->insertTreeItemRows(std::move(childrenToAdd), 0);
++            // Pioneered: a stick that has just appeared is opened straight away.
++            if (s_pioneeredAutoOpen) {
++                s_pioneeredOpening = true;
++                activateChild(m_pSidebarModel->index(0, 0));
++            }
+         }
++        s_pioneeredAutoOpen = false;
+     }
+ 
+     // calls a slot in the sidebarmodel such that 'isLoading' is removed from the feature title.
+@@ -1628,6 +1674,15 @@
+         return;
+     }
+ 
++    if (s_pioneeredOpening) {
++        // Pioneered: opened by itself -- show the stick's playlists in the
++        // sidebar instead of switching the track list to all of its tracks.
++        s_pioneeredOpening = false;
++        const QModelIndex device = m_pSidebarModel->index(0, 0);
++        const QModelIndex firstPlaylist = m_pSidebarModel->index(0, 0, device);
++        emit featureSelect(this, firstPlaylist.isValid() ? firstPlaylist : device);
++        return;
++    }
+     qDebug() << "Show Rekordbox Device Playlist: " << devicePlaylist;
+ 
+     m_pRekordboxPlaylistModel->setPlaylist(devicePlaylist);
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/sidebarmodel.cpp b/src/library/sidebarmodel.cpp
+--- a/src/library/sidebarmodel.cpp	2026-11-11 00:03:03.000000000 -0800
++++ b/src/library/sidebarmodel.cpp	2026-11-25 23:26:39.063729243 -0800
+@@ -91,6 +91,13 @@
+ }
+ 
+ void SidebarModel::activateDefaultSelection() {
++    // Pioneered: start on the rekordbox / USB entry, which also scans for sticks.
++    for (int i = 0; i < m_sFeatures.size(); ++i) {
++        if (qstrcmp(m_sFeatures[i]->metaObject()->className(), "RekordboxFeature") == 0) {
++            m_iDefaultSelectedIndex = static_cast<unsigned int>(i);
++            break;
++        }
++    }
+     if (m_iDefaultSelectedIndex <
+             static_cast<unsigned int>(m_sFeatures.size())) {
+         emit selectIndex(getDefaultSelection());
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/library/tabledelegates/pioneeredwaveformdelegate.h b/src/library/tabledelegates/pioneeredwaveformdelegate.h
+--- a/src/library/tabledelegates/pioneeredwaveformdelegate.h	1969-12-31 16:00:00.000000000 -0800
++++ b/src/library/tabledelegates/pioneeredwaveformdelegate.h	2026-11-11 21:20:06.158214700 -0800
+@@ -0,0 +1,340 @@
++#pragma once
++
++#include <QAbstractItemView>
++#include <QByteArray>
++#include <QCoreApplication>
++#include <QDateTime>
++#include <QDirIterator>
++#include <QFile>
++#include <QHash>
++#include <QPainter>
++#include <QPointer>
++#include <QSet>
++#include <QStyledItemDelegate>
++#include <QtEndian>
++#include <algorithm>
++#include <condition_variable>
++#include <cstring>
++#include <deque>
++#include <memory>
++#include <mutex>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include "library/trackmodel.h"
++#include "waveform/renderers/allshader/pioneeredsmoothing.h"
++
++// Pioneered: a small waveform in the library's Preview column, like rekordbox's
++// track list, drawn from the preview rekordbox itself exported to the stick:
++// the 3-band preview (PWV6 in ANLZ0000.2EX) where there is one, else the blue
++// one (PWAV in ANLZ0000.DAT). Every exported track has one at once, with no
++// analysis. The files are read on a background thread and the list is redrawn
++// as each preview arrives. Nothing here touches Mixxx's library database.
++namespace pioneeredpreview {
++
++struct Preview {
++    std::vector<uchar> band[3]; // the three PWV6 bytes per column, as stored
++    std::vector<uchar> mono;    // PWAV heights, when there is no 3-band data
++    int peak = 0;
++    qint64 checkedAt = 0;
++};
++
++inline quint32 be32(const QByteArray& d, int at) {
++    return qFromBigEndian<quint32>(reinterpret_cast<const uchar*>(d.constData()) + at);
++}
++
++// One tagged section of an ANLZ file, or nothing.
++inline QByteArray anlzTag(const QByteArray& d, const char* fourcc) {
++    if (d.size() < 12 || !d.startsWith("PMAI")) {
++        return QByteArray();
++    }
++    qint64 pos = be32(d, 4);
++    while (pos + 12 <= d.size()) {
++        const qint64 length = be32(d, static_cast<int>(pos) + 8);
++        if (length < 12 || pos + length > d.size()) {
++            break;
++        }
++        if (std::memcmp(d.constData() + pos, fourcc, 4) == 0) {
++            return d.mid(static_cast<int>(pos), static_cast<int>(length));
++        }
++        pos += length;
++    }
++    return QByteArray();
++}
++
++inline QByteArray readFile(const QString& path) {
++    QFile file(path);
++    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
++}
++
++// The audio file an ANLZ file was made for, as a path on the stick ("/Contents/...").
++inline QString anlzAudioPath(const QByteArray& d) {
++    const QByteArray tag = anlzTag(d, "PPTH");
++    if (tag.size() < 16) {
++        return QString();
++    }
++    const int header = static_cast<int>(be32(tag, 4));
++    const int length = static_cast<int>(be32(tag, 12));
++    QString path;
++    for (int i = header; i + 1 < header + length && i + 1 < tag.size(); i += 2) {
++        const ushort c = static_cast<ushort>(
++                (static_cast<uchar>(tag[i]) << 8) | static_cast<uchar>(tag[i + 1]));
++        if (c == 0) {
++            break;
++        }
++        path.append(QChar(c));
++    }
++    return path;
++}
++
++class Store {
++  public:
++    static Store& instance() {
++        static Store* pStore = new Store(); // never destroyed: its thread runs until exit
++        return *pStore;
++    }
++
++    // The preview if it is ready; otherwise asks for it and returns what there is.
++    std::shared_ptr<const Preview> get(const QString& location, QWidget* pViewport) {
++        std::lock_guard<std::mutex> lock(m_mutex);
++        const auto it = m_cache.constFind(location);
++        if (it != m_cache.constEnd() && (it.value()->peak > 0 ||
++                    QDateTime::currentMSecsSinceEpoch() - it.value()->checkedAt < 60000)) {
++            return it.value();
++        }
++        if (!m_queued.contains(location)) {
++            m_queued.insert(location);
++            m_queue.emplace_back(location, QPointer<QWidget>(pViewport));
++            m_wake.notify_one();
++        }
++        return it != m_cache.constEnd() ? it.value() : nullptr;
++    }
++
++  private:
++    Store() {
++        std::thread([this] { run(); }).detach();
++    }
++
++    void run() {
++        for (;;) {
++            std::pair<QString, QPointer<QWidget>> job;
++            {
++                std::unique_lock<std::mutex> lock(m_mutex);
++                m_wake.wait(lock, [this] { return !m_queue.empty(); });
++                job = m_queue.front();
++                m_queue.pop_front();
++            }
++            auto pPreview = std::make_shared<Preview>(load(job.first));
++            pPreview->checkedAt = QDateTime::currentMSecsSinceEpoch();
++            {
++                std::lock_guard<std::mutex> lock(m_mutex);
++                m_cache.insert(job.first, pPreview);
++                m_queued.remove(job.first);
++            }
++            const QPointer<QWidget> pViewport = job.second;
++            QMetaObject::invokeMethod(
++                    QCoreApplication::instance(),
++                    [pViewport] {
++                        if (pViewport) {
++                            pViewport->update();
++                        }
++                    },
++                    Qt::QueuedConnection);
++        }
++    }
++
++    // Worker thread only: which ANLZ file belongs to an audio file on a stick.
++    QString lookup(const QString& root, const QString& relative, bool rescan) {
++        const qint64 now = QDateTime::currentMSecsSinceEpoch();
++        if (!m_index.contains(root) || (rescan && now - m_indexedAt.value(root) > 30000)) {
++            QHash<QString, QString> index;
++            QDirIterator it(root + QStringLiteral("/PIONEER/USBANLZ"),
++                    QStringList{QStringLiteral("ANLZ0000.DAT")},
++                    QDir::Files,
++                    QDirIterator::Subdirectories);
++            while (it.hasNext()) {
++                const QString dat = it.next();
++                const QString audio = anlzAudioPath(readFile(dat));
++                if (!audio.isEmpty()) {
++                    index.insert(audio, dat.left(dat.size() - 4));
++                }
++            }
++            m_index.insert(root, index);
++            m_indexedAt.insert(root, now);
++        } else if (rescan) {
++            return QString();
++        }
++        return m_index.value(root).value(relative);
++    }
++
++    Preview load(const QString& location) {
++        Preview preview;
++        const int cut = location.indexOf(QStringLiteral("/Contents/"));
++        if (cut <= 0) {
++            return preview;
++        }
++        const QString root = location.left(cut);
++        const QString relative = location.mid(cut);
++        QString base = lookup(root, relative, false);
++        if (base.isEmpty()) {
++            base = lookup(root, relative, true); // the stick may have changed
++        }
++        if (base.isEmpty()) {
++            return preview;
++        }
++        const QByteArray tag = anlzTag(readFile(base + QStringLiteral(".2EX")), "PWV6");
++        if (tag.size() >= 20) {
++            const int header = static_cast<int>(be32(tag, 4));
++            const int entryBytes = static_cast<int>(be32(tag, 12));
++            const int entries = static_cast<int>(be32(tag, 16));
++            if (entryBytes == 3 && entries > 0 && header + 3 * entries <= tag.size()) {
++                for (auto& band : preview.band) {
++                    band.resize(entries);
++                }
++                for (int i = 0; i < entries; ++i) {
++                    for (int k = 0; k < 3; ++k) {
++                        const uchar v = static_cast<uchar>(tag[header + 3 * i + k]);
++                        preview.band[k][i] = v;
++                        preview.peak = std::max(preview.peak, static_cast<int>(v));
++                    }
++                }
++                return preview;
++            }
++        }
++        const QByteArray wav = anlzTag(readFile(base + QStringLiteral(".DAT")), "PWAV");
++        if (wav.size() >= 20) {
++            const int header = static_cast<int>(be32(wav, 4));
++            const int count = static_cast<int>(be32(wav, 12));
++            for (int i = 0; i < count && header + i < wav.size(); ++i) {
++                const uchar v = static_cast<uchar>(wav[header + i]) & 0x1f;
++                preview.mono.push_back(v);
++                preview.peak = std::max(preview.peak, static_cast<int>(v));
++            }
++        }
++        return preview;
++    }
++
++    std::mutex m_mutex;
++    std::condition_variable m_wake;
++    std::deque<std::pair<QString, QPointer<QWidget>>> m_queue;
++    QSet<QString> m_queued;
++    QHash<QString, std::shared_ptr<const Preview>> m_cache;
++    QHash<QString, QHash<QString, QString>> m_index;
++    QHash<QString, qint64> m_indexedAt;
++};
++
++inline void draw(QPainter* pPainter, const QRect& rect, const Preview& p) {
++    const allshader::PioneeredWaveSettings& s = allshader::pioneeredWaveSettings();
++    QColor colour[3] = {
++            s.lowColor.isValid() ? s.lowColor : QColor(0x1d, 0x5f, 0xe6),
++            s.midColor.isValid() ? s.midColor : QColor(0xf0, 0x9a, 0x28),
++            s.highColor.isValid() ? s.highColor : QColor(0xf5, 0xea, 0xd6)};
++    int slot[3] = {2, 0, 1}; // where low, mid and high sit among the stored bytes
++    if (s.previewBandOrder.size() == 3) {
++        for (int i = 0; i < 3; ++i) {
++            const QChar c = s.previewBandOrder.at(i);
++            if (c == QLatin1Char('l')) {
++                slot[0] = i;
++            } else if (c == QLatin1Char('m')) {
++                slot[1] = i;
++            } else if (c == QLatin1Char('h')) {
++                slot[2] = i;
++            }
++        }
++    }
++    const bool mono = p.band[0].empty();
++    const int n = static_cast<int>(mono ? p.mono.size() : p.band[0].size());
++    const int w = rect.width();
++    const int h = rect.height();
++    if (w <= 0 || h <= 0 || n <= 0 || p.peak <= 0) {
++        return;
++    }
++    const float scale = static_cast<float>(h) / static_cast<float>(p.peak);
++    const int bottom = rect.bottom();
++    pPainter->save();
++    if (!s.previewRgb) {
++        colour[0].setAlphaF(s.alphaLow);
++        colour[1].setAlphaF(s.alphaMid);
++        colour[2].setAlphaF(s.alphaHigh);
++    }
++    for (int x = 0; x < w; ++x) {
++        const int a = x * n / w;
++        const int b = std::max(a + 1, (x + 1) * n / w);
++        int band[3] = {0, 0, 0};
++        for (int i = a; i < b && i < n; ++i) {
++            if (mono) {
++                band[0] = std::max(band[0], static_cast<int>(p.mono[i]));
++            } else {
++                for (int k = 0; k < 3; ++k) {
++                    band[k] = std::max(band[k], static_cast<int>(p.band[slot[k]][i]));
++                }
++            }
++        }
++        const int left = rect.left() + x;
++        if (mono) {
++            pPainter->setPen(colour[0]);
++            pPainter->drawLine(left, bottom, left, bottom - static_cast<int>(band[0] * scale));
++        } else if (s.previewRgb) {
++            float r = 0, g = 0, bl = 0;
++            for (int k = 0; k < 3; ++k) {
++                r += band[k] * static_cast<float>(colour[k].redF());
++                g += band[k] * static_cast<float>(colour[k].greenF());
++                bl += band[k] * static_cast<float>(colour[k].blueF());
++            }
++            const float top = std::max({r, g, bl});
++            if (top > 0.0f) {
++                pPainter->setPen(QColor::fromRgbF(r / top, g / top, bl / top));
++                const int tallest = std::max({band[0], band[1], band[2]});
++                pPainter->drawLine(left, bottom, left, bottom - static_cast<int>(tallest * scale));
++            }
++        } else {
++            for (int k = 0; k < 3; ++k) {
++                if (band[k] > 0) {
++                    pPainter->setPen(colour[k]);
++                    pPainter->drawLine(left, bottom, left, bottom - static_cast<int>(band[k] * scale));
++                }
++            }
++        }
++    }
++    pPainter->restore();
++}
++
++} // namespace pioneeredpreview
++
++class PioneeredWaveformDelegate : public QStyledItemDelegate {
++  public:
++    explicit PioneeredWaveformDelegate(QObject* pParent)
++            : QStyledItemDelegate(pParent) {
++    }
++
++    QWidget* createEditor(QWidget*,
++            const QStyleOptionViewItem&,
++            const QModelIndex&) const override {
++        return nullptr;
++    }
++
++    void paint(QPainter* pPainter,
++            const QStyleOptionViewItem& option,
++            const QModelIndex& index) const override {
++        if (option.state & QStyle::State_Selected) {
++            pPainter->fillRect(option.rect, option.palette.highlight());
++        }
++        const auto* pTrackModel = dynamic_cast<const TrackModel*>(index.model());
++        if (!pTrackModel) {
++            return;
++        }
++        const QString location = pTrackModel->getTrackLocation(index);
++        if (location.isEmpty()) {
++            return;
++        }
++        QWidget* pViewport = nullptr;
++        if (const auto* pView = qobject_cast<const QAbstractItemView*>(option.widget)) {
++            pViewport = pView->viewport();
++        }
++        const auto pPreview = pioneeredpreview::Store::instance().get(location, pViewport);
++        if (pPreview && pPreview->peak > 0) {
++            pioneeredpreview::draw(pPainter, option.rect.adjusted(1, 2, -1, -2), *pPreview);
++        }
++    }
++};
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/preferences/dialog/dlgpreferences.cpp b/src/preferences/dialog/dlgpreferences.cpp
+--- a/src/preferences/dialog/dlgpreferences.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/preferences/dialog/dlgpreferences.cpp	2026-11-17 16:28:22.262091899 -0800
+@@ -29,6 +29,7 @@
+ #include "preferences/dialog/dlgprefinterface.h"
+ #include "preferences/dialog/dlgprefmixer.h"
+ #include "preferences/dialog/dlgprefwaveform.h"
++#include "preferences/dialog/dlgprefpioneered.h"
+ 
+ #ifdef __BROADCAST__
+ #include "preferences/dialog/dlgprefbroadcast.h"
+@@ -167,6 +168,13 @@
+                 "ic_preferences_waveforms.svg");
+     }
+ 
++    // Pioneered: the box's own settings
++    addPageWidget(PreferencesPage(
++                          new DlgPrefPioneered(this, m_pConfig),
++                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
++            tr("Pioneered"),
++            "ic_preferences_waveforms.svg");
++
+     addPageWidget(PreferencesPage(
+                           new DlgPrefColors(this, m_pConfig, pLibrary),
+                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/preferences/dialog/dlgprefpioneered.cpp b/src/preferences/dialog/dlgprefpioneered.cpp
+--- a/src/preferences/dialog/dlgprefpioneered.cpp	1969-12-31 16:00:00.000000000 -0800
++++ b/src/preferences/dialog/dlgprefpioneered.cpp	2026-11-17 22:57:36.844375425 -0800
+@@ -0,0 +1,410 @@
++#include "preferences/dialog/dlgprefpioneered.h"
++
++#include <QApplication>
++#include <QCheckBox>
++#include <QColor>
++#include <QColorDialog>
++#include <QComboBox>
++#include <QDir>
++#include <QDoubleSpinBox>
++#include <QFile>
++#include <QFormLayout>
++#include <QGroupBox>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QLabel>
++#include <QProcess>
++#include <QPushButton>
++#include <QRegularExpression>
++#include <QScrollArea>
++#include <QSettings>
++#include <QSpinBox>
++#include <QTimer>
++#include <QVBoxLayout>
++#include <initializer_list>
++#include <utility>
++
++#include "control/controlobject.h"
++#include "engine/controls/ratecontrol.h"
++
++namespace {
++
++const QString kControls = QStringLiteral("[Pioneered]");
++const QString kJogTheme = QStringLiteral("/etc/djbox-jog-theme.json");
++const QString kHeader = QStringLiteral("header-qss");
++
++QColor parseColour(QString text) {
++    text = text.trimmed();
++    if (!text.isEmpty() && !text.startsWith(QLatin1Char('#'))) {
++        text.prepend(QLatin1Char('#'));
++    }
++#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
++    return QColor::fromString(text);
++#else
++    return QColor(text);
++#endif
++}
++
++void showColour(QPushButton* pButton, const QColor& colour) {
++    pButton->setProperty("colour", colour);
++    pButton->setText(colour.name());
++    pButton->setStyleSheet(QStringLiteral("background-color: %1; color: %2;")
++                                   .arg(colour.name(),
++                                           colour.lightness() > 140
++                                                   ? QStringLiteral("#000000")
++                                                   : QStringLiteral("#ffffff")));
++}
++
++QVariant widgetValue(QWidget* pWidget) {
++    if (auto* p = qobject_cast<QCheckBox*>(pWidget)) {
++        return p->isChecked() ? 1 : 0;
++    } else if (auto* p = qobject_cast<QSpinBox*>(pWidget)) {
++        return p->value();
++    } else if (auto* p = qobject_cast<QDoubleSpinBox*>(pWidget)) {
++        return p->value();
++    } else if (auto* p = qobject_cast<QComboBox*>(pWidget)) {
++        return p->currentData();
++    } else if (auto* p = qobject_cast<QPushButton*>(pWidget)) {
++        return p->property("colour").value<QColor>().name();
++    }
++    return QVariant();
++}
++
++void setWidgetValue(QWidget* pWidget, const QVariant& value) {
++    if (auto* p = qobject_cast<QCheckBox*>(pWidget)) {
++        p->setChecked(value.toInt() != 0);
++    } else if (auto* p = qobject_cast<QSpinBox*>(pWidget)) {
++        p->setValue(value.toInt());
++    } else if (auto* p = qobject_cast<QDoubleSpinBox*>(pWidget)) {
++        p->setValue(value.toDouble());
++    } else if (auto* p = qobject_cast<QComboBox*>(pWidget)) {
++        const int index = p->findData(value.toString());
++        p->setCurrentIndex(index >= 0 ? index : 0);
++    } else if (auto* p = qobject_cast<QPushButton*>(pWidget)) {
++        const QColor colour = parseColour(value.toString());
++        showColour(p, colour.isValid() ? colour : QColor(Qt::white));
++    }
++}
++
++QSpinBox* spin(int min, int max, int step = 1) {
++    auto* p = new QSpinBox();
++    p->setRange(min, max);
++    p->setSingleStep(step);
++    return p;
++}
++
++QDoubleSpinBox* dspin(double min, double max, double step, int decimals = 2) {
++    auto* p = new QDoubleSpinBox();
++    p->setRange(min, max);
++    p->setSingleStep(step);
++    p->setDecimals(decimals);
++    return p;
++}
++
++QComboBox* choice(std::initializer_list<std::pair<QString, QString>> items) {
++    auto* p = new QComboBox();
++    for (const auto& item : items) {
++        p->addItem(item.first, item.second);
++    }
++    return p;
++}
++
++QPushButton* colourButton() {
++    auto* p = new QPushButton();
++    p->setMinimumWidth(110);
++    return p;
++}
++
++} // namespace
++
++DlgPrefPioneered::DlgPrefPioneered(QWidget* pParent, UserSettingsPointer pConfig)
++        : DlgPreferencePage(pParent),
++          m_pConfig(pConfig),
++          m_loading(false) {
++    const QString dir = m_pConfig->getSettingsPath() + QLatin1Char('/');
++    const QString wave = dir + QStringLiteral("pioneered-waveform.ini");
++    const QString grid = dir + QStringLiteral("pioneered-beatgrid.ini");
++    const QString controls = dir + QStringLiteral("pioneered-controls.ini");
++
++    auto* pOuter = new QVBoxLayout(this);
++    auto* pScroll = new QScrollArea(this);
++    pScroll->setWidgetResizable(true);
++    pScroll->setFrameShape(QFrame::NoFrame);
++    auto* pInner = new QWidget(pScroll);
++    auto* pColumn = new QVBoxLayout(pInner);
++    pScroll->setWidget(pInner);
++    pOuter->addWidget(pScroll);
++
++    const auto section = [pInner, pColumn](const QString& title, const QString& note) {
++        auto* pBox = new QGroupBox(title, pInner);
++        auto* pForm = new QFormLayout(pBox);
++        if (!note.isEmpty()) {
++            auto* pNote = new QLabel(note, pBox);
++            pNote->setWordWrap(true);
++            pForm->addRow(pNote);
++        }
++        pColumn->addWidget(pBox);
++        return pForm;
++    };
++
++    QFormLayout* pForm = section("Deck waveforms",
++            "These change the deck waveforms straight away, so you can watch "
++            "them while you adjust. Cancel puts them back.");
++    add(pForm, "Smoothing", new QCheckBox(), wave, "smooth", 1, true);
++    add(pForm, "Release (ms)", spin(0, 500, 10), wave, "release_ms", 80, true);
++    add(pForm, "Blend (columns)", spin(0, 20), wave, "blend", 2, true);
++    add(pForm, "Low colour", colourButton(), wave, "low_color", QStringLiteral("1d5fe6"), true);
++    add(pForm, "Mid colour", colourButton(), wave, "mid_color", QStringLiteral("f09a28"), true);
++    add(pForm, "High colour", colourButton(), wave, "high_color", QStringLiteral("f5ead6"), true);
++    add(pForm, "Low height", dspin(0, 4, 0.05), wave, "gain_low", 1.0, true);
++    add(pForm, "Mid height", dspin(0, 4, 0.05), wave, "gain_mid", 1.0, true);
++    add(pForm, "High height", dspin(0, 4, 0.05), wave, "gain_high", 1.0, true);
++    add(pForm, "Low see-through", dspin(0, 1, 0.05), wave, "alpha_low", 1.0, true);
++    add(pForm, "Mid see-through", dspin(0, 1, 0.05), wave, "alpha_mid", 1.0, true);
++    add(pForm, "High see-through", dspin(0, 1, 0.05), wave, "alpha_high", 1.0, true);
++    add(pForm, "Low shape", dspin(0.2, 4, 0.1), wave, "shape_low", 1.0, true);
++    add(pForm, "Mid shape", dspin(0.2, 4, 0.1), wave, "shape_mid", 1.0, true);
++    add(pForm, "High shape", dspin(0.2, 4, 0.1), wave, "shape_high", 1.0, true);
++
++    pForm = section("Beat grid", "The tick marks on the deck waveforms. Also live.");
++    add(pForm, "Tick width", spin(1, 12), grid, "width", 4, true);
++    add(pForm, "Tick length", dspin(0.02, 1.0, 0.01), grid, "length", 0.15, true);
++    add(pForm, "Beats per bar", spin(1, 8), grid, "beats_per_bar", 4, true);
++    add(pForm, "Beat colour", colourButton(), grid, "beat_color", QStringLiteral("ffffff"), true);
++    add(pForm, "Bar colour", colourButton(), grid, "bar_color", QStringLiteral("ff3030"), true);
++
++    pForm = section("Overview and track list",
++            "Hot cue tags and the browse preview are live. The column header "
++            "size applies the next time Mixxx starts.");
++    add(pForm, "Hot cue tag size (0 = Mixxx's own)", spin(0, 60), wave, "cue_tag_size", 20, true);
++    add(pForm, "Track list preview",
++            choice({{"3-band", "3band"}, {"RGB", "rgb"}}),
++            wave, "preview_style", QStringLiteral("3band"), true);
++    add(pForm, "Preview band order",
++            choice({{"Mid, high, low (default)", "mhl"}, {"Low, mid, high", "lmh"},
++                    {"Low, high, mid", "lhm"}, {"Mid, low, high", "mlh"},
++                    {"High, mid, low", "hml"}, {"High, low, mid", "hlm"}}),
++            wave, "preview_band_order", QStringLiteral("mhl"), true);
++    add(pForm, "Column header text (pt)", spin(6, 72), kHeader, QString(), 30, false);
++
++    pForm = section("Zoom and jog feel",
++            "Live. Furthest zoom is where the ZOOM button and SHIFT + browse "
++            "stop. Jog smoothing is how many audio buffers a ring nudge is "
++            "averaged over: lower follows your hand more tightly, higher is "
++            "smoother (Mixxx's own was 25).");
++    add(pForm, "Furthest waveform zoom", spin(4, 40), kControls, "zoom_widest", 8, true);
++    add(pForm, "Jog ring bend strength", dspin(0.1, 4.0, 0.1, 1), kControls, "jog_bend", 1.0, true);
++    add(pForm, "Jog ring smoothing (buffers)", spin(1, 25), controls, "jog_smoothing", 4, true);
++
++    pForm = section("Jog screens",
++            "Applied with Apply or OK: the jog screens restart and their "
++            "waveforms are rebuilt, which takes about 20 seconds.");
++    add(pForm, "Waveform style",
++            choice({{"3-band", "3band"}, {"RGB", "rgb"}, {"Original (density)", "density"}}),
++            kJogTheme, "style", QStringLiteral("density"), false);
++    add(pForm, "Low colour", colourButton(), kJogTheme, "low", QStringLiteral("#1d5fe6"), false);
++    add(pForm, "Mid colour", colourButton(), kJogTheme, "mid", QStringLiteral("#f09a28"), false);
++    add(pForm, "High colour", colourButton(), kJogTheme, "high", QStringLiteral("#f5ead6"), false);
++    add(pForm, "Core size", dspin(0.1, 2.0, 0.05), kJogTheme, "band_gain", 0.9, false);
++    add(pForm, "Core stays orange", dspin(0.5, 6.0, 0.25), kJogTheme, "high_bias", 2.0, false);
++
++    auto* pRestart = new QPushButton("Restart Mixxx now", pInner);
++    connect(pRestart, &QPushButton::clicked, this, [] {
++        QTimer::singleShot(0, qApp, [] { QApplication::closeAllWindows(); });
++    });
++    pColumn->addWidget(pRestart);
++    pColumn->addStretch();
++}
++
++void DlgPrefPioneered::add(QFormLayout* pForm,
++        const QString& label,
++        QWidget* pWidget,
++        const QString& store,
++        const QString& key,
++        const QVariant& fallback,
++        bool live) {
++    pForm->addRow(label, pWidget);
++    QList<Setting>& list = live ? m_live : m_onApply;
++    list.append(Setting{store, key, fallback, pWidget, fallback});
++    const int index = static_cast<int>(list.size()) - 1;
++    const auto changed = [this, index, live]() {
++        if (m_loading || !live) {
++            return;
++        }
++        writeStore(m_live[index], widgetValue(m_live[index].pWidget));
++    };
++    if (auto* pButton = qobject_cast<QPushButton*>(pWidget)) {
++        connect(pButton, &QPushButton::clicked, this, [this, pButton, changed]() {
++            const QColor colour = QColorDialog::getColor(
++                    pButton->property("colour").value<QColor>(), this);
++            if (colour.isValid()) {
++                showColour(pButton, colour);
++                changed();
++            }
++        });
++    } else if (auto* pCheck = qobject_cast<QCheckBox*>(pWidget)) {
++        connect(pCheck, &QCheckBox::toggled, this, changed);
++    } else if (auto* pSpin = qobject_cast<QSpinBox*>(pWidget)) {
++        connect(pSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, changed);
++    } else if (auto* pDouble = qobject_cast<QDoubleSpinBox*>(pWidget)) {
++        connect(pDouble, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, changed);
++    } else if (auto* pChoice = qobject_cast<QComboBox*>(pWidget)) {
++        connect(pChoice, QOverload<int>::of(&QComboBox::currentIndexChanged), this, changed);
++    }
++}
++
++QVariant DlgPrefPioneered::readStore(const Setting& setting) const {
++    if (setting.store == kControls) {
++        const double value = ControlObject::get(ConfigKey(kControls, setting.key));
++        return value > 0 ? QVariant(value) : setting.fallback;
++    }
++    if (setting.store == kJogTheme) {
++        QFile file(kJogTheme);
++        if (!file.open(QIODevice::ReadOnly)) {
++            return setting.fallback;
++        }
++        const QJsonObject wave = QJsonDocument::fromJson(file.readAll())
++                                         .object()
++                                         .value(QStringLiteral("waveform"))
++                                         .toObject();
++        return wave.contains(setting.key) ? wave.value(setting.key).toVariant()
++                                          : setting.fallback;
++    }
++    if (setting.store == kHeader) {
++        QFile file(headerQss());
++        if (!file.open(QIODevice::ReadOnly)) {
++            return setting.fallback;
++        }
++        const QRegularExpressionMatch match =
++                QRegularExpression(
++                        QStringLiteral("djbox-headerfont-begin.*?font-size:\\s*(\\d+)pt"),
++                        QRegularExpression::DotMatchesEverythingOption)
++                        .match(QString::fromUtf8(file.readAll()));
++        return match.hasMatch() ? QVariant(match.captured(1).toInt()) : setting.fallback;
++    }
++    QSettings ini(setting.store, QSettings::IniFormat);
++    return ini.value(setting.key, setting.fallback);
++}
++
++void DlgPrefPioneered::writeStore(const Setting& setting, const QVariant& value) {
++    if (setting.store == kControls) {
++        ControlObject::set(ConfigKey(kControls, setting.key), value.toDouble());
++        return;
++    }
++    if (setting.store == kJogTheme || setting.store == kHeader) {
++        return; // these go out in slotApply
++    }
++    QVariant stored = value;
++    if (qobject_cast<QPushButton*>(setting.pWidget)) {
++        QString text = value.toString();
++        if (text.startsWith(QLatin1Char('#'))) {
++            text = text.mid(1);
++        }
++        stored = text;
++    }
++    QSettings ini(setting.store, QSettings::IniFormat);
++    ini.setValue(setting.key, stored);
++    ini.sync();
++    if (setting.key == QLatin1String("jog_smoothing")) {
++        RateControl::setPioneeredJogSmoothing(value.toInt());
++    }
++}
++
++QString DlgPrefPioneered::headerQss() const {
++    const QDir dir(m_pConfig->getSettingsPath() + QStringLiteral("/skins/Pioneered_by_ntamas"));
++    const QStringList names = dir.entryList(QStringList{QStringLiteral("*.qss")}, QDir::Files);
++    for (const QString& name : names) {
++        QFile file(dir.filePath(name));
++        if (file.open(QIODevice::ReadOnly) && file.readAll().contains("djbox-headerfont-begin")) {
++            return dir.filePath(name);
++        }
++    }
++    return QString();
++}
++
++void DlgPrefPioneered::writeHeaderSize(int size) {
++    const QString path = headerQss();
++    QFile file(path);
++    if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
++        return;
++    }
++    QString css = QString::fromUtf8(file.readAll());
++    file.close();
++    const int begin = css.indexOf(QStringLiteral("djbox-headerfont-begin"));
++    const int end = css.indexOf(QStringLiteral("djbox-headerfont-end"), begin);
++    if (begin < 0 || end < 0) {
++        return;
++    }
++    QString block = css.mid(begin, end - begin);
++    block.replace(QRegularExpression(QStringLiteral("font-size:\\s*\\d+pt")),
++            QStringLiteral("font-size: %1pt").arg(size));
++    css = css.left(begin) + block + css.mid(end);
++    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
++        file.write(css.toUtf8());
++    }
++}
++
++void DlgPrefPioneered::slotUpdate() {
++    m_loading = true;
++    for (auto& setting : m_live) {
++        setting.shown = readStore(setting);
++        setWidgetValue(setting.pWidget, setting.shown);
++    }
++    for (auto& setting : m_onApply) {
++        setting.shown = readStore(setting);
++        setWidgetValue(setting.pWidget, setting.shown);
++    }
++    m_loading = false;
++}
++
++void DlgPrefPioneered::slotApply() {
++    for (auto& setting : m_live) {
++        setting.shown = widgetValue(setting.pWidget);
++    }
++    QStringList jog;
++    bool jogChanged = false;
++    for (auto& setting : m_onApply) {
++        const QVariant value = widgetValue(setting.pWidget);
++        if (setting.store == kJogTheme) {
++            jog << setting.key + QLatin1Char('=') + value.toString();
++            jogChanged = jogChanged || value.toString() != setting.shown.toString();
++        } else if (setting.store == kHeader && value.toInt() != setting.shown.toInt()) {
++            writeHeaderSize(value.toInt());
++        }
++        setting.shown = value;
++    }
++    if (jogChanged) {
++        QProcess::startDetached(QStringLiteral("sudo"),
++                QStringList{QStringLiteral("-n"),
++                        QStringLiteral("/usr/local/bin/djbox-jogtheme-apply")} +
++                        jog);
++    }
++}
++
++void DlgPrefPioneered::slotCancel() {
++    m_loading = true;
++    for (auto& setting : m_live) {
++        writeStore(setting, setting.shown);
++        setWidgetValue(setting.pWidget, setting.shown);
++    }
++    for (auto& setting : m_onApply) {
++        setWidgetValue(setting.pWidget, setting.shown);
++    }
++    m_loading = false;
++}
++
++void DlgPrefPioneered::slotResetToDefaults() {
++    m_loading = true;
++    for (auto& setting : m_live) {
++        setWidgetValue(setting.pWidget, setting.fallback);
++    }
++    for (auto& setting : m_onApply) {
++        setWidgetValue(setting.pWidget, setting.fallback);
++    }
++    m_loading = false;
++    for (auto& setting : m_live) {
++        writeStore(setting, setting.fallback);
++    }
++}
++
++#include "moc_dlgprefpioneered.cpp"
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/preferences/dialog/dlgprefpioneered.h b/src/preferences/dialog/dlgprefpioneered.h
+--- a/src/preferences/dialog/dlgprefpioneered.h	1969-12-31 16:00:00.000000000 -0800
++++ b/src/preferences/dialog/dlgprefpioneered.h	2026-11-17 16:35:39.588749387 -0800
+@@ -0,0 +1,54 @@
++#pragma once
++
++#include <QList>
++#include <QString>
++#include <QVariant>
++
++#include "preferences/dialog/dlgpreferencepage.h"
++#include "preferences/usersettings.h"
++
++class QFormLayout;
++
++// Pioneered: one Preferences page for the box's own settings -- waveform
++// smoothing and colours, the beat grid, the overview cue tags and the track
++// list preview, zoom, jog feel and the jog screens. Most of it is live: the
++// waveforms re-read their files twice a second, so a change shows while the
++// page is open, and Cancel puts the values back. The column header size and
++// the jog screens are applied with Apply or OK.
++class DlgPrefPioneered : public DlgPreferencePage {
++    Q_OBJECT
++  public:
++    DlgPrefPioneered(QWidget* pParent, UserSettingsPointer pConfig);
++
++  public slots:
++    void slotUpdate() override;
++    void slotApply() override;
++    void slotCancel() override;
++    void slotResetToDefaults() override;
++
++  private:
++    struct Setting {
++        QString store; // an ini file's path, or one of the special stores
++        QString key;
++        QVariant fallback;
++        QWidget* pWidget;
++        QVariant shown; // the value when the page was last opened or applied
++    };
++
++    void add(QFormLayout* pForm,
++            const QString& label,
++            QWidget* pWidget,
++            const QString& store,
++            const QString& key,
++            const QVariant& fallback,
++            bool live);
++    QVariant readStore(const Setting& setting) const;
++    void writeStore(const Setting& setting, const QVariant& value);
++    QString headerQss() const;
++    void writeHeaderSize(int size);
++
++    UserSettingsPointer m_pConfig;
++    QList<Setting> m_live;
++    QList<Setting> m_onApply;
++    bool m_loading;
++};
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/pioneeredsmoothing.h b/src/waveform/renderers/allshader/pioneeredsmoothing.h
+--- a/src/waveform/renderers/allshader/pioneeredsmoothing.h	1969-12-31 16:00:00.000000000 -0800
++++ b/src/waveform/renderers/allshader/pioneeredsmoothing.h	2026-11-11 21:18:36.463986825 -0800
+@@ -0,0 +1,132 @@
++#pragma once
++
++#include <QColor>
++#include <QDateTime>
++#include <QDir>
++#include <QElapsedTimer>
++#include <QFileInfo>
++#include <QLatin1String>
++#include <QSettings>
++#include <algorithm>
++#include <cmath>
++#include <vector>
++
++namespace allshader {
++
++// Pioneered: rekordbox-style smoothing for the Filtered (3-band) and RGB
++// waveforms. Each band rises with the music at once and falls back slowly,
++// then neighbouring columns are blended, so the bands read as clean shapes
++// instead of a bar graph. Set from ~/.mixxx/pioneered-waveform.ini, re-read
++// when the file changes, so it can be tuned over SSH while Mixxx runs.
++struct PioneeredWaveSettings {
++    bool smooth = true;
++    float releaseMs = 80.0f;
++    int blend = 2;
++    float gainLow = 1.0f;
++    float gainMid = 1.0f;
++    float gainHigh = 1.0f;
++    QColor lowColor; // not set: the skin's colour
++    QColor midColor;
++    QColor highColor;
++    float alphaLow = 1.0f;
++    float alphaMid = 1.0f;
++    float alphaHigh = 1.0f;
++    float shapeLow = 1.0f;
++    float shapeMid = 1.0f;
++    float shapeHigh = 1.0f;
++    int cueTagSize = 0; // overview cue tags; 0: Mixxx's own look
++    bool previewRgb = false; // library Preview column: RGB, else 3-band
++    QString previewBandOrder = QStringLiteral("mhl"); // PWV6 bytes: mid, high, low
++};
++
++inline const PioneeredWaveSettings& pioneeredWaveSettings() {
++    static PioneeredWaveSettings settings;
++    static QElapsedTimer timer;
++    static QDateTime stamp;
++    static bool loaded = false;
++    if (loaded && timer.elapsed() < 500) {
++        return settings;
++    }
++    timer.start();
++    const QString path = QDir::homePath() + QStringLiteral("/.mixxx/pioneered-waveform.ini");
++    const QFileInfo info(path);
++    const QDateTime changed = info.exists() ? info.lastModified() : QDateTime();
++    if (loaded && changed == stamp) {
++        return settings;
++    }
++    loaded = true;
++    stamp = changed;
++    QSettings ini(path, QSettings::IniFormat);
++    const auto number = [&ini](const char* key, double fallback, double low, double high) {
++        bool ok = false;
++        const double value = ini.value(QLatin1String(key), fallback).toDouble(&ok);
++        return ok ? std::clamp(value, low, high) : fallback;
++    };
++    PioneeredWaveSettings fresh;
++    fresh.smooth = number("smooth", 1.0, 0.0, 1.0) >= 0.5;
++    fresh.releaseMs = static_cast<float>(number("release_ms", 80.0, 0.0, 2000.0));
++    fresh.blend = static_cast<int>(number("blend", 2.0, 0.0, 20.0));
++    fresh.gainLow = static_cast<float>(number("gain_low", 1.0, 0.0, 4.0));
++    fresh.gainMid = static_cast<float>(number("gain_mid", 1.0, 0.0, 4.0));
++    fresh.gainHigh = static_cast<float>(number("gain_high", 1.0, 0.0, 4.0));
++    const auto colour = [&ini](const char* key) {
++        QString name = ini.value(QLatin1String(key)).toString().trimmed();
++        if (!name.isEmpty() && !name.startsWith(QLatin1Char('#'))) {
++            name.prepend(QLatin1Char('#'));
++        }
++#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
++        return QColor::fromString(name);
++#else
++        return QColor(name);
++#endif
++    };
++    fresh.lowColor = colour("low_color");
++    fresh.midColor = colour("mid_color");
++    fresh.highColor = colour("high_color");
++    fresh.alphaLow = static_cast<float>(number("alpha_low", 1.0, 0.0, 1.0));
++    fresh.alphaMid = static_cast<float>(number("alpha_mid", 1.0, 0.0, 1.0));
++    fresh.alphaHigh = static_cast<float>(number("alpha_high", 1.0, 0.0, 1.0));
++    fresh.shapeLow = static_cast<float>(number("shape_low", 1.0, 0.2, 4.0));
++    fresh.shapeMid = static_cast<float>(number("shape_mid", 1.0, 0.2, 4.0));
++    fresh.shapeHigh = static_cast<float>(number("shape_high", 1.0, 0.2, 4.0));
++    fresh.cueTagSize = static_cast<int>(number("cue_tag_size", 0.0, 0.0, 60.0));
++    fresh.previewRgb = ini.value(QLatin1String("preview_style")).toString().trimmed().toLower() == QLatin1String("rgb");
++    fresh.previewBandOrder = ini.value(QLatin1String("preview_band_order"), QStringLiteral("mhl")).toString().trimmed().toLower();
++    settings = fresh;
++    return settings;
++}
++
++// Smooths one band's levels across the columns, in place: an envelope that
++// rises at once and falls back by `decay` per column, then the average over
++// `blend` columns either side.
++inline void pioneeredSmooth(std::vector<float>* pValues, float decay, int blend,
++        std::vector<float>* pScratch) {
++    std::vector<float>& values = *pValues;
++    float envelope = 0.0f;
++    for (float& value : values) {
++        envelope = std::max(value, envelope * decay);
++        value = envelope;
++    }
++    const int count = static_cast<int>(values.size());
++    if (blend <= 0 || count < 2) {
++        return;
++    }
++    std::vector<float>& scratch = *pScratch;
++    scratch.assign(values.begin(), values.end());
++    double sum = 0.0;
++    int low = 0;
++    int high = -1;
++    for (int i = 0; i < count; ++i) {
++        const int wantLow = std::max(0, i - blend);
++        const int wantHigh = std::min(count - 1, i + blend);
++        while (high < wantHigh) {
++            sum += scratch[++high];
++        }
++        while (low < wantLow) {
++            sum -= scratch[low++];
++        }
++        values[i] = static_cast<float>(sum / (high - low + 1));
++    }
++}
++
++} // namespace allshader
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/waveformrenderbeat.cpp b/src/waveform/renderers/allshader/waveformrenderbeat.cpp
+--- a/src/waveform/renderers/allshader/waveformrenderbeat.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/waveform/renderers/allshader/waveformrenderbeat.cpp	2026-11-07 22:11:14.597820469 -0800
+@@ -1,6 +1,11 @@
+ #include "waveform/renderers/allshader/waveformrenderbeat.h"
+ 
++#include <QDir>
+ #include <QDomNode>
++#include <QFileInfo>
++#include <QRegularExpression>
++#include <QSettings>
++#include <algorithm>
+ 
+ #include "skin/legacy/skincontext.h"
+ #include "track/track.h"
+@@ -8,11 +13,38 @@
+ #include "waveform/renderers/waveformwidgetrenderer.h"
+ #include "widget/wskincolor.h"
+ 
++namespace {
++
++// Pioneered: beat grid settings live in this file and are re-read whenever it
++// changes, so they can be adjusted over SSH while Mixxx is running.
++QString beatgridSettingsPath() {
++    return QDir::homePath() + QStringLiteral("/.mixxx/pioneered-beatgrid.ini");
++}
++
++// Accepts "ff3030", "#ff3030" or a colour name such as "white".
++QColor colorFromSetting(const QString& value) {
++    QString text = value.trimmed();
++    if (text.isEmpty()) {
++        return QColor();
++    }
++    static const QRegularExpression kHex(QStringLiteral("^[0-9A-Fa-f]{6}$"));
++    if (kHex.match(text).hasMatch()) {
++        text.prepend(QLatin1Char('#'));
++    }
++    return QColor(text);
++}
++
++} // namespace
++
+ namespace allshader {
+ 
+ WaveformRenderBeat::WaveformRenderBeat(WaveformWidgetRenderer* waveformWidget,
+         ::WaveformRendererAbstract::PositionSource type)
+         : WaveformRenderer(waveformWidget),
++          m_tickWidth(4.f),
++          m_tickLength(0.15f),
++          m_beatsPerBar(4),
++          m_fullLines(false),
+           m_isSlipRenderer(type == ::WaveformRendererAbstract::Slip) {
+ }
+ 
+@@ -22,11 +54,59 @@
+ }
+ 
+ void WaveformRenderBeat::setup(const QDomNode& node, const SkinContext& context) {
+-    m_color = QColor(context.selectString(node, "BeatColor"));
+-    m_color = WSkinColor::getCorrectColor(m_color).toRgb();
++    m_skinBeatColor = QColor(context.selectString(node, "BeatColor"));
++    m_skinBeatColor = WSkinColor::getCorrectColor(m_skinBeatColor).toRgb();
++
++    QColor barColor(context.selectString(node, "BarColor"));
++    if (!barColor.isValid()) {
++        barColor = QColor(255, 48, 48);
++    }
++    m_skinBarColor = WSkinColor::getCorrectColor(barColor).toRgb();
++
++    reloadSettings(true);
++}
++
++void WaveformRenderBeat::reloadSettings(bool force) {
++    // Look at the file at most twice a second.
++    if (!force && m_settingsTimer.isValid() && m_settingsTimer.elapsed() < 500) {
++        return;
++    }
++    m_settingsTimer.start();
++
++    const QFileInfo info(beatgridSettingsPath());
++    const QDateTime stamp = info.exists() ? info.lastModified() : QDateTime();
++    if (!force && stamp == m_settingsStamp) {
++        return;
++    }
++    m_settingsStamp = stamp;
++
++    QSettings settings(beatgridSettingsPath(), QSettings::IniFormat);
++    bool ok = false;
++
++    const float width = settings.value(QStringLiteral("width"), 4.0).toFloat(&ok);
++    m_tickWidth = (ok && width > 0.f && width <= 50.f) ? width : 4.f;
++
++    const float length = settings.value(QStringLiteral("length"), 0.15).toFloat(&ok);
++    m_tickLength = (ok && length > 0.f && length <= 1.f) ? length : 0.15f;
++
++    const int beatsPerBar = settings.value(QStringLiteral("beats_per_bar"), 4).toInt(&ok);
++    m_beatsPerBar = (ok && beatsPerBar >= 1 && beatsPerBar <= 32) ? beatsPerBar : 4;
++
++    m_fullLines = settings.value(QStringLiteral("style")).toString().trimmed().toLower() ==
++            QStringLiteral("lines");
++
++    const QColor beatColor =
++            colorFromSetting(settings.value(QStringLiteral("beat_color")).toString());
++    m_color = beatColor.isValid() ? beatColor.toRgb() : m_skinBeatColor;
++
++    const QColor barColor =
++            colorFromSetting(settings.value(QStringLiteral("bar_color")).toString());
++    m_barColor = barColor.isValid() ? barColor.toRgb() : m_skinBarColor;
+ }
+ 
+ void WaveformRenderBeat::paintGL() {
++    reloadSettings(false);
++
+     TrackPointer trackInfo = m_waveformRenderer->getTrackInfo();
+ 
+     if (!trackInfo || (m_isSlipRenderer && !m_waveformRenderer->isSlipActive())) {
+@@ -52,6 +132,7 @@
+     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 
+     m_color.setAlphaF(alpha / 100.0f);
++    m_barColor.setAlphaF(alpha / 100.0f);
+ 
+     const double trackSamples = m_waveformRenderer->getTrackSamples();
+     if (trackSamples <= 0) {
+@@ -73,13 +154,15 @@
+     }
+ 
+     const float rendererBreadth = m_waveformRenderer->getBreadth();
++    const float lineHeight = m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth;
+ 
+-    const int numVerticesPerLine = 6; // 2 triangles
++    // Pioneered: like the XDJ-AZ, beats are short ticks along the top and
++    // bottom edges, unless style=lines asks for full-height lines.
++    const float tickLength =
++            m_fullLines ? lineHeight : std::max(4.f, lineHeight * m_tickLength);
++    const float tickWidth = m_tickWidth;
++    const int numVerticesPerBeat = m_fullLines ? 6 : 12;
+ 
+-    // Count the number of beats in the range to reserve space in the m_vertices vector.
+-    // Note that we could also use
+-    //   int numBearsInRange = trackBeats->numBeatsInRange(startPosition, endPosition);
+-    // for this, but there have been reports of that method failing with a DEBUG_ASSERT.
+     int numBeatsInRange = 0;
+     for (auto it = trackBeats->iteratorFrom(startPosition);
+             it != trackBeats->cend() && *it <= endPosition;
+@@ -87,13 +170,37 @@
+         numBeatsInRange++;
+     }
+ 
+-    const int reserved = numBeatsInRange * numVerticesPerLine;
++    const int reserved = numBeatsInRange * numVerticesPerBeat;
+     m_vertices.clear();
+     m_vertices.reserve(reserved);
++    m_barVertices.clear();
++    m_barVertices.reserve(reserved);
+ 
+-    for (auto it = trackBeats->iteratorFrom(startPosition);
++    // Pioneered: number the first visible beat counting from the beatgrid's
++    // first marker, which is taken to be beat 1 of a bar. Uses only ++ and the
++    // <= comparison the original code already relies on.
++    auto firstVisible = trackBeats->iteratorFrom(startPosition);
++    int beatNumber = 0;
++    if (firstVisible != trackBeats->cend()) {
++        auto anchor = trackBeats->cfirstmarker();
++        if (*anchor <= *firstVisible) {
++            for (auto it = anchor;
++                    it != trackBeats->cend() && !(*firstVisible <= *it);
++                    ++it) {
++                ++beatNumber;
++            }
++        } else {
++            for (auto it = firstVisible;
++                    it != trackBeats->cend() && !(*anchor <= *it);
++                    ++it) {
++                --beatNumber;
++            }
++        }
++    }
++
++    for (auto it = firstVisible;
+             it != trackBeats->cend() && *it <= endPosition;
+-            ++it) {
++            ++it, ++beatNumber) {
+         double beatPosition = it->toEngineSamplePos();
+         double xBeatPoint =
+                 m_waveformRenderer->transformSamplePositionInRendererWorld(
+@@ -101,17 +208,19 @@
+ 
+         xBeatPoint = qRound(xBeatPoint * devicePixelRatio) / devicePixelRatio;
+ 
+-        const float x1 = static_cast<float>(xBeatPoint);
+-        const float x2 = x1 + 1.f;
+-
+-        m_vertices.addRectangle(x1,
+-                0.f,
+-                x2,
+-                m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth);
++        const float x1 = static_cast<float>(xBeatPoint) - tickWidth / 2.f;
++        const float x2 = x1 + tickWidth;
++        const int beatInBar =
++                ((beatNumber % m_beatsPerBar) + m_beatsPerBar) % m_beatsPerBar;
++        VertexData& target = beatInBar == 0 ? m_barVertices : m_vertices;
++        if (m_fullLines) {
++            target.addRectangle(x1, 0.f, x2, lineHeight);
++        } else {
++            target.addRectangle(x1, 0.f, x2, tickLength);
++            target.addRectangle(x1, lineHeight - tickLength, x2, lineHeight);
++        }
+     }
+ 
+-    DEBUG_ASSERT(reserved == m_vertices.size());
+-
+     const int positionLocation = m_shader.positionLocation();
+     const int matrixLocation = m_shader.matrixLocation();
+     const int colorLocation = m_shader.colorLocation();
+@@ -120,14 +229,20 @@
+     m_shader.enableAttributeArray(positionLocation);
+ 
+     const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, false);
+-
+-    m_shader.setAttributeArray(
+-            positionLocation, GL_FLOAT, m_vertices.constData(), 2);
+-
+     m_shader.setUniformValue(matrixLocation, matrix);
+-    m_shader.setUniformValue(colorLocation, m_color);
+ 
+-    glDrawArrays(GL_TRIANGLES, 0, m_vertices.size());
++    if (m_vertices.size() > 0) {
++        m_shader.setAttributeArray(
++                positionLocation, GL_FLOAT, m_vertices.constData(), 2);
++        m_shader.setUniformValue(colorLocation, m_color);
++        glDrawArrays(GL_TRIANGLES, 0, m_vertices.size());
++    }
++    if (m_barVertices.size() > 0) {
++        m_shader.setAttributeArray(
++                positionLocation, GL_FLOAT, m_barVertices.constData(), 2);
++        m_shader.setUniformValue(colorLocation, m_barColor);
++        glDrawArrays(GL_TRIANGLES, 0, m_barVertices.size());
++    }
+ 
+     m_shader.disableAttributeArray(positionLocation);
+     m_shader.release();
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/waveformrenderbeat.h b/src/waveform/renderers/allshader/waveformrenderbeat.h
+--- a/src/waveform/renderers/allshader/waveformrenderbeat.h	2026-11-11 00:03:04.000000000 -0800
++++ b/src/waveform/renderers/allshader/waveformrenderbeat.h	2026-11-07 22:11:07.329878142 -0800
+@@ -1,6 +1,8 @@
+ #pragma once
+ 
+ #include <QColor>
++#include <QDateTime>
++#include <QElapsedTimer>
+ 
+ #include "shaders/unicolorshader.h"
+ #include "util/class.h"
+@@ -25,9 +27,21 @@
+     void initializeGL() override;
+ 
+   private:
++    void reloadSettings(bool force);
++
+     mixxx::UnicolorShader m_shader;
+     QColor m_color;
++    QColor m_barColor;
++    QColor m_skinBeatColor;
++    QColor m_skinBarColor;
+     VertexData m_vertices;
++    VertexData m_barVertices;
++    float m_tickWidth;
++    float m_tickLength;
++    int m_beatsPerBar;
++    bool m_fullLines;
++    QElapsedTimer m_settingsTimer;
++    QDateTime m_settingsStamp;
+ 
+     bool m_isSlipRenderer;
+ 
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/waveformrendererfiltered.cpp b/src/waveform/renderers/allshader/waveformrendererfiltered.cpp
+--- a/src/waveform/renderers/allshader/waveformrendererfiltered.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/waveform/renderers/allshader/waveformrendererfiltered.cpp	2026-11-10 23:21:09.479828320 -0800
+@@ -1,5 +1,7 @@
+ #include "waveform/renderers/allshader/waveformrendererfiltered.h"
+ 
++#include "waveform/renderers/allshader/pioneeredsmoothing.h"
++
+ #include "track/track.h"
+ #include "util/math.h"
+ #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
+@@ -95,45 +97,90 @@
+ 
+     const double maxSamplingRange = visualIncrementPerPixel / 2.0;
+ 
+-    for (int pos = 0; pos < length; ++pos) {
+-        const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
+-        const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
+-
++    // Pioneered: smoothing -- see pioneeredsmoothing.h. Levels are worked out
++    // for some columns beyond both screen edges too, so the envelope and the
++    // blend are settled at the edges and nothing jumps as the waveform scrolls.
++    const PioneeredWaveSettings& smoothing = pioneeredWaveSettings();
++    const double trackSeconds = pTrack->getDuration();
++    const double framesPerMs = trackSeconds > 0.0
++            ? visualFramesSize / (trackSeconds * 1000.0)
++            : 0.441;
++    const double msPerColumn = visualIncrementPerPixel / framesPerMs;
++    const float decay = (smoothing.smooth && smoothing.releaseMs > 0.0f && msPerColumn > 0.0)
++            ? static_cast<float>(std::exp(-msPerColumn / smoothing.releaseMs))
++            : 0.0f;
++    const int blend = smoothing.smooth ? smoothing.blend : 0;
++    const int pre = (decay > 0.0f
++                            ? static_cast<int>(std::min(2000.0,
++                                      std::ceil(5.0 * smoothing.releaseMs / msPerColumn)))
++                            : 0) +
++            blend;
++    const int columns = pre + length + blend;
++    double xFrame = xVisualFrame - pre * visualIncrementPerPixel;
++    static std::vector<float> levels[3][2];
++    static std::vector<float> scratch;
++    for (auto& band : levels) {
++        for (auto& channel : band) {
++            channel.assign(columns, 0.0f);
++        }
++    }
++    for (int column = 0; column < columns; ++column) {
++        const int visualFrameStart = std::lround(xFrame - maxSamplingRange);
++        const int visualFrameStop = std::lround(xFrame + maxSamplingRange);
+         const int visualIndexStart = std::max(visualFrameStart * 2, 0);
+         const int visualIndexStop =
+                 std::min(std::max(visualFrameStop, visualFrameStart + 1) * 2, dataSize - 1);
+-
+-        const float fpos = static_cast<float>(pos);
+-
+-        // 3 bands, 2 channels
+-        float max[3][2]{};
+-
+         for (int i = visualIndexStart; i < visualIndexStop; i += 2) {
+             for (int chn = 0; chn < 2; chn++) {
+                 const WaveformData& waveformData = data[i + chn];
+-                const float filteredLow = static_cast<float>(waveformData.filtered.low);
+-                const float filteredMid = static_cast<float>(waveformData.filtered.mid);
+-                const float filteredHigh = static_cast<float>(waveformData.filtered.high);
+-
+-                max[0][chn] = math_max(max[0][chn], filteredLow);
+-                max[1][chn] = math_max(max[1][chn], filteredMid);
+-                max[2][chn] = math_max(max[2][chn], filteredHigh);
++                levels[0][chn][column] = math_max(levels[0][chn][column],
++                        static_cast<float>(waveformData.filtered.low));
++                levels[1][chn][column] = math_max(levels[1][chn][column],
++                        static_cast<float>(waveformData.filtered.mid));
++                levels[2][chn][column] = math_max(levels[2][chn][column],
++                        static_cast<float>(waveformData.filtered.high));
+             }
+         }
+-
++        xFrame += visualIncrementPerPixel;
++    }
++    if (smoothing.smooth) {
++        for (auto& band : levels) {
++            for (auto& channel : band) {
++                pioneeredSmooth(&channel, decay, blend, &scratch);
++            }
++        }
++    }
++    // Pioneered: shape per band. Above 1 the quiet parts fall away and the
++    // peaks stand out; below 1 the band looks fuller.
++    const float shape[3] = {smoothing.shapeLow, smoothing.shapeMid, smoothing.shapeHigh};
++    static float curve[3][257];
++    static float curveShape[3] = {-1.0f, -1.0f, -1.0f};
++    for (int band = 0; band < 3; band++) {
++        if (shape[band] != 1.0f && curveShape[band] != shape[band]) {
++            for (int i = 0; i <= 256; i++) {
++                curve[band][i] = 255.0f * std::pow(std::min(i, 255) / 255.0f, shape[band]);
++            }
++            curveShape[band] = shape[band];
++        }
++    }
++    const auto shaped = [&shape](int band, float value) {
++        if (shape[band] == 1.0f) {
++            return value;
++        }
++        return curve[band][std::clamp(static_cast<int>(value + 0.5f), 0, 256)];
++    };
++    const float extraGain[3] = {smoothing.gainLow, smoothing.gainMid, smoothing.gainHigh};
++    for (int pos = 0; pos < length; ++pos) {
++        const float fpos = static_cast<float>(pos);
+         for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
+-            max[bandIndex][0] *= bandGain[bandIndex];
+-            max[bandIndex][1] *= bandGain[bandIndex];
+-
++            const float gain = bandGain[bandIndex] * extraGain[bandIndex];
+             // lines are thin rectangles
+             m_vertices[bandIndex].addRectangle(
+                     fpos - 0.5f,
+-                    halfBreadth - heightFactor * max[bandIndex][0],
++                    halfBreadth - heightFactor * gain * shaped(bandIndex, levels[bandIndex][0][pre + pos]),
+                     fpos + 0.5f,
+-                    halfBreadth + heightFactor * max[bandIndex][1]);
++                    halfBreadth + heightFactor * gain * shaped(bandIndex, levels[bandIndex][1][pre + pos]));
+         }
+-
+-        xVisualFrame += visualIncrementPerPixel;
+     }
+ 
+     const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, true);
+@@ -169,12 +216,23 @@
+                 static_cast<float>(m_highColor_g),
+                 static_cast<float>(m_highColor_b));
+     }
++    // Pioneered: colour and see-through per band, from pioneered-waveform.ini
++    const QColor* custom[3] = {&smoothing.lowColor, &smoothing.midColor, &smoothing.highColor};
++    const float alpha[3] = {smoothing.alphaLow, smoothing.alphaMid, smoothing.alphaHigh};
++    for (int i = 0; i < 3; i++) {
++        if (custom[i]->isValid()) {
++            colors[i] = *custom[i];
++        }
++        colors[i].setAlphaF(alpha[i]);
++    }
+     colors[3].setRgbF(static_cast<float>(m_axesColor_r),
+             static_cast<float>(m_axesColor_g),
+             static_cast<float>(m_axesColor_b),
+             static_cast<float>(m_axesColor_a));
+ 
+     // 3 bands + 1 extra for the horizontal line
++    glEnable(GL_BLEND);
++    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 
+     for (int i = 0; i < 4; i++) {
+         DEBUG_ASSERT(reserved[i] == m_vertices[i].size());
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/allshader/waveformrendererrgb.cpp b/src/waveform/renderers/allshader/waveformrendererrgb.cpp
+--- a/src/waveform/renderers/allshader/waveformrendererrgb.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/waveform/renderers/allshader/waveformrendererrgb.cpp	2026-11-08 20:44:29.855779609 -0800
+@@ -1,5 +1,7 @@
+ #include "waveform/renderers/allshader/waveformrendererrgb.h"
+ 
++#include "waveform/renderers/allshader/pioneeredsmoothing.h"
++
+ #include "track/track.h"
+ #include "util/math.h"
+ #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
+@@ -116,75 +118,90 @@
+ 
+     const double maxSamplingRange = visualIncrementPerPixel / 2.0;
+ 
+-    for (int pos = 0; pos < length; ++pos) {
+-        const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
+-        const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
+-
++    // Pioneered: smoothing -- see pioneeredsmoothing.h. Levels are worked out
++    // for some columns beyond both screen edges too, so the envelope and the
++    // blend are settled at the edges and nothing jumps as the waveform scrolls.
++    const PioneeredWaveSettings& smoothing = pioneeredWaveSettings();
++    const double trackSeconds = pTrack->getDuration();
++    const double framesPerMs = trackSeconds > 0.0
++            ? visualFramesSize / (trackSeconds * 1000.0)
++            : 0.441;
++    const double msPerColumn = visualIncrementPerPixel / framesPerMs;
++    const float decay = (smoothing.smooth && smoothing.releaseMs > 0.0f && msPerColumn > 0.0)
++            ? static_cast<float>(std::exp(-msPerColumn / smoothing.releaseMs))
++            : 0.0f;
++    const int blend = smoothing.smooth ? smoothing.blend : 0;
++    const int pre = (decay > 0.0f
++                            ? static_cast<int>(std::min(2000.0,
++                                      std::ceil(5.0 * smoothing.releaseMs / msPerColumn)))
++                            : 0) +
++            blend;
++    const int columns = pre + length + blend;
++    double xFrame = xVisualFrame - pre * visualIncrementPerPixel;
++    // low, mid, high, then the overall level of each channel
++    static std::vector<float> levels[5];
++    static std::vector<float> scratch;
++    for (auto& level : levels) {
++        level.assign(columns, 0.0f);
++    }
++    for (int column = 0; column < columns; ++column) {
++        const int visualFrameStart = std::lround(xFrame - maxSamplingRange);
++        const int visualFrameStop = std::lround(xFrame + maxSamplingRange);
+         const int visualIndexStart = std::max(visualFrameStart * 2, 0);
+         const int visualIndexStop =
+                 std::min(std::max(visualFrameStop, visualFrameStart + 1) * 2, dataSize - 1);
+-
+-        const float fpos = static_cast<float>(pos);
+-
+-        // Find the max values for low, mid, high and all in the waveform data.
+-        // - Max of left and right
+         uchar u8maxLow{};
+         uchar u8maxMid{};
+         uchar u8maxHigh{};
+-        // - Per channel
+         uchar u8maxAllChn[2]{};
+         for (int chn = 0; chn < 2; chn++) {
+-            // data is interleaved left / right
+             for (int i = visualIndexStart + chn; i < visualIndexStop + chn; i += 2) {
+                 const WaveformData& waveformData = data[i];
+-
+                 u8maxLow = math_max(u8maxLow, waveformData.filtered.low);
+                 u8maxMid = math_max(u8maxMid, waveformData.filtered.mid);
+                 u8maxHigh = math_max(u8maxHigh, waveformData.filtered.high);
+                 u8maxAllChn[chn] = math_max(u8maxAllChn[chn], waveformData.filtered.all);
+             }
+         }
++        levels[0][column] = static_cast<float>(u8maxLow);
++        levels[1][column] = static_cast<float>(u8maxMid);
++        levels[2][column] = static_cast<float>(u8maxHigh);
++        levels[3][column] = static_cast<float>(u8maxAllChn[0]);
++        levels[4][column] = static_cast<float>(u8maxAllChn[1]);
++        xFrame += visualIncrementPerPixel;
++    }
++    if (smoothing.smooth) {
++        for (auto& level : levels) {
++            pioneeredSmooth(&level, decay, blend, &scratch);
++        }
++    }
++    for (int pos = 0; pos < length; ++pos) {
++        const float fpos = static_cast<float>(pos);
++        const int column = pre + pos;
++        float maxLow = levels[0][column];
++        float maxMid = levels[1][column];
++        float maxHigh = levels[2][column];
++        float maxAllChn[2]{levels[3][column], levels[4][column]};
+ 
+-        // Cast to float
+-        float maxLow = static_cast<float>(u8maxLow);
+-        float maxMid = static_cast<float>(u8maxMid);
+-        float maxHigh = static_cast<float>(u8maxHigh);
+-        float maxAllChn[2]{static_cast<float>(u8maxAllChn[0]), static_cast<float>(u8maxAllChn[1])};
+-        // Uncomment to undo scaling with pow(value, 2.0f * 0.316f) done in analyzerwaveform.h
+-        // float maxAllChn[2]{unscale(u8maxAllChn[0]), unscale(u8maxAllChn[1])};
+-
+-        // Calculate the squared magnitude of the maxLow, maxMid and maxHigh values.
+-        // We take the square root to get the magnitude below.
+         const float sum = math_pow2(maxLow) + math_pow2(maxMid) + math_pow2(maxHigh);
+ 
+-        // Apply the gains
+-        maxLow *= lowGain;
+-        maxMid *= midGain;
+-        maxHigh *= highGain;
++        maxLow *= lowGain * smoothing.gainLow;
++        maxMid *= midGain * smoothing.gainMid;
++        maxHigh *= highGain * smoothing.gainHigh;
+ 
+-        // Calculate the squared magnitude of the gained maxLow, maxMid and maxHigh values
+-        // We take the square root to get the magnitude below.
+         const float sumGained = math_pow2(maxLow) + math_pow2(maxMid) + math_pow2(maxHigh);
+-
+-        // The maxAll values will be used to draw the amplitude. We scale them according to
+-        // magnitude of the gained maxLow, maxMid and maxHigh values
+         if (sum != 0.f) {
+-            // magnitude = sqrt(sum) and magnitudeGained = sqrt(sumGained), and
+-            // factor = magnitudeGained / magnitude, but we can do with a single sqrt:
+             const float factor = std::sqrt(sumGained / sum);
+             maxAllChn[0] *= factor;
+             maxAllChn[1] *= factor;
+         }
+ 
+-        // Use the gained maxLow, maxMid and maxHigh values to calculate the color components
+         float red = maxLow * low_r + maxMid * mid_r + maxHigh * high_r;
+         float green = maxLow * low_g + maxMid * mid_g + maxHigh * high_g;
+         float blue = maxLow * low_b + maxMid * mid_b + maxHigh * high_b;
+ 
+-        // Normalize the color components using the maximum of the three
+         const float maxComponent = math_max3(red, green, blue);
+         if (maxComponent == 0.f) {
+-            // Avoid division by 0
+             red = 0.f;
+             green = 0.f;
+             blue = 0.f;
+@@ -201,8 +218,6 @@
+                 fpos + 0.5f,
+                 m_isSlipRenderer ? halfBreadth : halfBreadth + heightFactor * maxAllChn[1]);
+         m_colors.addForRectangle(red, green, blue);
+-
+-        xVisualFrame += visualIncrementPerPixel;
+     }
+ 
+     DEBUG_ASSERT(reserved == m_vertices.size());
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/waveform/renderers/waveformwidgetrenderer.cpp b/src/waveform/renderers/waveformwidgetrenderer.cpp
+--- a/src/waveform/renderers/waveformwidgetrenderer.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/waveform/renderers/waveformwidgetrenderer.cpp	2026-11-17 16:34:26.248547666 -0800
+@@ -11,7 +11,7 @@
+ #include "waveform/waveform.h"
+ 
+ const double WaveformWidgetRenderer::s_waveformMinZoom = 1.0;
+-const double WaveformWidgetRenderer::s_waveformMaxZoom = 10.0;
++const double WaveformWidgetRenderer::s_waveformMaxZoom = 40.0; // Pioneered: room to see more bars
+ const double WaveformWidgetRenderer::s_waveformDefaultZoom = 3.0;
+ const double WaveformWidgetRenderer::s_defaultPlayMarkerPosition = 0.5;
+ 
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/openglwindow.cpp b/src/widget/openglwindow.cpp
+--- a/src/widget/openglwindow.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/widget/openglwindow.cpp	2026-11-19 11:46:20.118270885 -0800
+@@ -1,5 +1,7 @@
+ #include "widget/openglwindow.h"
+ 
++#include <QResizeEvent>
++
+ #include <QApplication>
+ #include <QResizeEvent>
+ 
+@@ -67,6 +69,26 @@
+     // this recursion.
+     const auto t = pEv->type();
+ 
++    // Pioneered: a resize can reach this window before it has a platform
++    // window -- while it is still hidden, e.g. a deck the current view does
++    // not show. QOpenGLWindow then initialises without one, cannot make its
++    // context current, and the waveform's set-up crashes on the missing
++    // context. Hold the resize back and deliver it once the window exists.
++    // Redraw and paint requests reach a hidden window too, and set it up the same
++    // broken way, so those are held back as well until the window exists.
++    if (!handle() && (t == QEvent::Resize || t == QEvent::UpdateRequest || t == QEvent::Paint)) {
++        if (t == QEvent::Resize) {
++            setProperty("pioneeredPendingResize", true);
++        }
++        pEv->accept();
++        return true;
++    }
++    if (t == QEvent::Expose && handle() && property("pioneeredPendingResize").toBool()) {
++        setProperty("pioneeredPendingResize", false);
++        QResizeEvent resize(size(), size());
++        QOpenGLWindow::event(&resize);
++    }
++
+     bool result = QOpenGLWindow::event(pEv);
+ 
+     if (m_pWidget) {
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/woverview.cpp b/src/widget/woverview.cpp
+--- a/src/widget/woverview.cpp	2026-12-03 17:01:31.669515973 -0800
++++ b/src/widget/woverview.cpp	2026-11-10 23:54:19.671493574 -0800
+@@ -1,5 +1,7 @@
+ #include "woverview.h"
+ 
++#include "waveform/renderers/allshader/pioneeredsmoothing.h"
++
+ #include <QBrush>
+ #include <QColor>
+ #include <QMouseEvent>
+@@ -882,6 +884,13 @@
+ void WOverview::drawMarks(QPainter* pPainter, const float offset, const float gain) {
+     QFont markerFont = pPainter->font();
+     markerFont.setPixelSize(static_cast<int>(m_iLabelFontSize * m_scaleFactor));
++    // Pioneered: AZ-style cue tags, sized from pioneered-waveform.ini
++    const bool pioneeredCueTags = allshader::pioneeredWaveSettings().cueTagSize > 0;
++    if (pioneeredCueTags) {
++        markerFont.setPixelSize(static_cast<int>(
++                allshader::pioneeredWaveSettings().cueTagSize * m_scaleFactor));
++        markerFont.setBold(true);
++    }
+     QFontMetricsF fontMetrics(markerFont);
+ 
+     // Text labels are rendered so they do not overlap with other WaveformMarks'
+@@ -1019,12 +1028,23 @@
+                 }
+             }
+ 
++            // Pioneered: a hot cue's tag is a box filled with its own colour,
++            // with dark or light text to suit.
++            QColor tagText = m_labelTextColor;
++            QColor tagFill = m_labelBackgroundColor;
++            if (pioneeredCueTags && pMark->getHotCue() != Cue::kNoHotCue) {
++                tagFill = pMark->fillColor();
++                tagFill.setAlpha(255);
++                const int luma = (299 * tagFill.red() + 587 * tagFill.green() +
++                                         114 * tagFill.blue()) / 1000;
++                tagText = luma > 140 ? QColor(0, 0, 0) : QColor(255, 255, 255);
++            }
+             pMark->m_label.prerender(textPoint,
+                     QPixmap(),
+                     text,
+                     markerFont,
+-                    m_labelTextColor,
+-                    m_labelBackgroundColor,
++                    tagText,
++                    tagFill,
+                     width(),
+                     devicePixelRatioF());
+         }
+@@ -1253,6 +1273,12 @@
+ void WOverview::drawMarkLabels(QPainter* pPainter, const float offset, const float gain) {
+     QFont markerFont = pPainter->font();
+     markerFont.setPixelSize(static_cast<int>(m_iLabelFontSize * m_scaleFactor));
++    // Pioneered: tag size from pioneered-waveform.ini (cue_tag_size)
++    if (allshader::pioneeredWaveSettings().cueTagSize > 0) {
++        markerFont.setPixelSize(static_cast<int>(
++                allshader::pioneeredWaveSettings().cueTagSize * m_scaleFactor));
++        markerFont.setBold(true);
++    }
+     QFontMetricsF fontMetrics(markerFont);
+ 
+     // Draw WaveformMark labels
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/wtracktableview.cpp b/src/widget/wtracktableview.cpp
+--- a/src/widget/wtracktableview.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/widget/wtracktableview.cpp	2026-11-25 23:17:57.169599165 -0800
+@@ -268,11 +268,46 @@
+     header->setSortIndicatorShown(m_sorting);
+     header->setDefaultAlignment(Qt::AlignLeft);
+ 
++    // Pioneered: some lists (rekordbox playlists) set up their columns after the
++    // drawers below were attached, leaving the drawers on the old column numbers
++    // -- the preview ended up under "#". Attach them again whenever the
++    // columns change.
++    auto pioneeredReattach = [this, pNewModel, pNewTrackModel]() {
++        if (model() != pNewModel) {
++            return;
++        }
++        for (int i = 0; i < pNewModel->columnCount(); ++i) {
++            QAbstractItemDelegate* pDelegate = pNewTrackModel->delegateForColumn(i, this);
++            QAbstractItemDelegate* pOld = itemDelegateForColumn(i);
++            setItemDelegateForColumn(i, pDelegate);
++            delete pOld;
++        }
++    };
++    connect(pNewModel, &QAbstractItemModel::modelReset, this, pioneeredReattach);
++    connect(pNewModel, &QAbstractItemModel::headerDataChanged, this, pioneeredReattach);
++    connect(pNewModel, &QAbstractItemModel::columnsInserted, this, pioneeredReattach);
++    connect(pNewModel, &QAbstractItemModel::columnsRemoved, this, pioneeredReattach);
++
+     // Initialize all column-specific things
+     for (int i = 0; i < pNewModel->columnCount(); ++i) {
+         // Setup delegates according to what the model tells us
++        // Pioneered: ask the track model for the delegate of the column with the
++        // same name, not the same number -- the view's model can number its
++        // columns differently from the track model behind it, which put the
++        // preview, cover art and others on the wrong columns.
++        int sourceColumn = i;
++        auto* pSourceModel = dynamic_cast<QAbstractItemModel*>(pNewTrackModel);
++        if (pSourceModel && pSourceModel != pNewModel) {
++            const QVariant name = pNewModel->headerData(i, Qt::Horizontal, TrackModel::kHeaderNameRole);
++            for (int j = 0; j < pSourceModel->columnCount(); ++j) {
++                if (pSourceModel->headerData(j, Qt::Horizontal, TrackModel::kHeaderNameRole) == name) {
++                    sourceColumn = j;
++                    break;
++                }
++            }
++        }
+         QAbstractItemDelegate* delegate =
+-                pNewTrackModel->delegateForColumn(i, this);
++                pNewTrackModel->delegateForColumn(sourceColumn, this);
+         // We need to delete the old delegates, since the docs say the view will
+         // not take ownership of them.
+         QAbstractItemDelegate* old_delegate = itemDelegateForColumn(i);
+diff -ruN -x '*.before-*' -x '*.bak*' -x '*.v[0-9]' -x '*.orig' -x '*.rej' a/src/widget/wtracktableviewheader.cpp b/src/widget/wtracktableviewheader.cpp
+--- a/src/widget/wtracktableviewheader.cpp	2026-11-11 00:03:04.000000000 -0800
++++ b/src/widget/wtracktableviewheader.cpp	2026-12-03 11:55:21.762226725 -0800
+@@ -1,5 +1,34 @@
+ #include "widget/wtracktableviewheader.h"
+ 
++#include <QDebug>
++#include <QDir>
++#include <QEvent>
++#include <QFile>
++#include <QHash>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QSaveFile>
++#include <QSet>
++#include <QTimer>
++#include <utility>
++
++#include <QElapsedTimer>
++#include <QFileInfo>
++#include <QMenu>
++#include <QMessageBox>
++#include <QMouseEvent>
++#include <QPersistentModelIndex>
++#include <QPointer>
++#include <QProcess>
++#include <QTableView>
++#include <QTouchEvent>
++#include <QInputDialog>
++#include <QSortFilterProxyModel>
++
++#include "control/controlobject.h"
++#include "library/browse/browsetablemodel.h"
++
+ #include <QCheckBox>
+ #include <QContextMenuEvent>
+ #include <QWidgetAction>
+@@ -12,6 +41,568 @@
+ 
+ #define WTTVH_MINIMUM_SECTION_SIZE 20
+ 
++namespace {
++
++// Pioneered: one column layout shared by every list in the library, matched
++// by column name, kept in a file of its own. Only changes the user makes on a
++// header update it; Mixxx setting a list up, leaving it or closing never do.
++bool s_applyingSharedLayout = false;
++
++QString sharedLayoutPath() {
++    return QDir::homePath() + QStringLiteral("/.mixxx/pioneered-columns.json");
++}
++
++QString columnNameAt(const QHeaderView& header, int logicalIndex) {
++    return header.model()
++            ->headerData(logicalIndex, Qt::Horizontal, TrackModel::kHeaderNameRole)
++            .toString();
++}
++
++QJsonObject readSharedLayout() {
++    QFile file(sharedLayoutPath());
++    if (!file.open(QIODevice::ReadOnly)) {
++        return QJsonObject();
++    }
++    return QJsonDocument::fromJson(file.readAll()).object();
++}
++
++void writeSharedLayout(const QHeaderView& header) {
++    if (!header.model() || header.count() == 0) {
++        return;
++    }
++    QJsonObject layout = readSharedLayout();
++    const QJsonArray oldColumns = layout.value(QStringLiteral("columns")).toArray();
++    QHash<QString, QJsonObject> oldByName;
++    for (const auto& value : oldColumns) {
++        const QJsonObject column = value.toObject();
++        oldByName.insert(column.value(QStringLiteral("name")).toString(), column);
++    }
++
++    // This list's columns, in the order they are shown.
++    QStringList shown;
++    QHash<QString, QJsonObject> current;
++    for (int vi = 0; vi < header.count(); ++vi) {
++        const int li = header.logicalIndex(vi);
++        const QString name = columnNameAt(header, li);
++        if (name.isEmpty() || current.contains(name)) {
++            continue;
++        }
++        QJsonObject column;
++        column.insert(QStringLiteral("name"), name);
++        column.insert(QStringLiteral("hidden"), header.isSectionHidden(li));
++        int size = header.sectionSize(li);
++        if (size <= 0) {
++            size = oldByName.value(name).value(QStringLiteral("size")).toInt(0);
++        }
++        if (size > 0) {
++            column.insert(QStringLiteral("size"), size);
++        }
++        current.insert(name, column);
++        shown.append(name);
++    }
++    if (!oldByName.isEmpty()) {
++        bool overlap = false;
++        for (const QString& name : std::as_const(shown)) {
++            if (oldByName.contains(name)) {
++                overlap = true;
++                break;
++            }
++        }
++        if (!overlap) {
++            return; // not a library list: Mixxx keeps its layout on its own
++        }
++    }
++
++    // Columns this list does not have keep their place; the slots of the ones
++    // it has are refilled in the order they are shown now.
++    QJsonArray merged;
++    QSet<QString> placed;
++    int next = 0;
++    for (const auto& value : oldColumns) {
++        const QJsonObject column = value.toObject();
++        const QString name = column.value(QStringLiteral("name")).toString();
++        if (!current.contains(name)) {
++            merged.append(column);
++        } else if (next < shown.size()) {
++            const QString take = shown.at(next++);
++            merged.append(current.value(take));
++            placed.insert(take);
++        }
++    }
++    for (const QString& name : std::as_const(shown)) {
++        if (!placed.contains(name)) {
++            merged.append(current.value(name));
++        }
++    }
++    layout.insert(QStringLiteral("columns"), merged);
++
++    if (header.isSortIndicatorShown()) {
++        const QString sortName = columnNameAt(header, header.sortIndicatorSection());
++        if (!sortName.isEmpty()) {
++            layout.insert(QStringLiteral("sort_column"), sortName);
++            layout.insert(QStringLiteral("sort_order"),
++                    static_cast<int>(header.sortIndicatorOrder()));
++        }
++    }
++
++    QSaveFile file(sharedLayoutPath());
++    if (file.open(QIODevice::WriteOnly)) {
++        file.write(QJsonDocument(layout).toJson());
++        file.commit();
++        qInfo() << "Pioneered columns: saved shared layout," << merged.size() << "columns";
++    }
++}
++
++// Lays the shared layout over a list. False when there is none yet.
++bool applySharedLayout(QHeaderView* pHeader) {
++    if (!pHeader->model()) {
++        return false;
++    }
++    const QJsonObject layout = readSharedLayout();
++    const QJsonArray columns = layout.value(QStringLiteral("columns")).toArray();
++    if (columns.isEmpty()) {
++        return false;
++    }
++    QHash<QString, int> byName;
++    for (int li = 0; li < pHeader->count(); ++li) {
++        const QString name = columnNameAt(*pHeader, li);
++        if (!name.isEmpty()) {
++            byName.insert(name, li);
++        }
++    }
++    QSet<QString> inLayout;
++    for (const auto& value : columns) {
++        inLayout.insert(value.toObject().value(QStringLiteral("name")).toString());
++    }
++
++    // A list that shares no column with the layout (the folder browser and
++    // Recordings, whose columns have other names) keeps its own columns.
++    int matched = 0;
++    for (auto it = byName.constBegin(); it != byName.constEnd(); ++it) {
++        if (inLayout.contains(it.key())) {
++            ++matched;
++        }
++    }
++    if (matched == 0) {
++        return false;
++    }
++
++    s_applyingSharedLayout = true;
++    // A column the layout has never seen stays hidden until it is switched on
++    // from the header's menu, which then adds it to the layout.
++    for (int li = 0; li < pHeader->count(); ++li) {
++        if (!inLayout.contains(columnNameAt(*pHeader, li))) {
++            pHeader->setSectionHidden(li, true);
++        }
++    }
++    int vi = 0;
++    for (const auto& value : columns) {
++        const QJsonObject column = value.toObject();
++        const auto it = byName.constFind(column.value(QStringLiteral("name")).toString());
++        if (it == byName.constEnd()) {
++            continue;
++        }
++        const int li = it.value();
++        const int size = column.value(QStringLiteral("size")).toInt(0);
++        if (size > 0) {
++            pHeader->resizeSection(li, math_max(size, WTTVH_MINIMUM_SECTION_SIZE));
++        }
++        pHeader->setSectionHidden(li, column.value(QStringLiteral("hidden")).toBool());
++        pHeader->moveSection(pHeader->visualIndex(li), vi++);
++    }
++    const auto sortIt = byName.constFind(layout.value(QStringLiteral("sort_column")).toString());
++    if (sortIt != byName.constEnd()) {
++        pHeader->setSortIndicator(sortIt.value(),
++                static_cast<Qt::SortOrder>(layout.value(QStringLiteral("sort_order")).toInt()));
++    }
++    s_applyingSharedLayout = false;
++    qInfo() << "Pioneered columns: applied shared layout to" << vi << "of"
++            << pHeader->count() << "columns";
++    return true;
++}
++
++// Marks a header as touched by the user, so that only a change the user made
++// -- not one Mixxx makes while setting a list up -- updates the shared layout.
++class TouchWatcher : public QObject {
++  public:
++    using QObject::QObject;
++
++  protected:
++    bool eventFilter(QObject* pWatched, QEvent* pEvent) override {
++        const auto type = pEvent->type();
++        if ((type == QEvent::MouseButtonPress || type == QEvent::TouchBegin) && parent()) {
++            parent()->setProperty("pioneeredTouched", true);
++        }
++        return QObject::eventFilter(pWatched, pEvent);
++    }
++};
++
++// Pioneered: tap a recording (a file in Mixxx's recordings folder) for Copy to
++// USB / Move to USB / Delete. /usr/local/bin/rec-send does the work, so the
++// screen never waits on a slow stick. Taps in every other list are untouched.
++const char* const kTapMenuStyle =
++        "QMenu { font-size: 26px; padding: 8px; }"
++        "QMenu::item { padding: 18px 48px; }";
++const char* const kTapBoxStyle =
++        "QLabel { font-size: 24px; }"
++        "QPushButton { font-size: 24px; min-width: 160px; min-height: 64px; }";
++
++QString recSendPath() {
++    return QStringLiteral("/usr/local/bin/rec-send");
++}
++
++QString recordingsDir() {
++    QString dir = QDir::homePath() + QStringLiteral("/Music/Mixxx/Recordings");
++    QFile cfg(QDir::homePath() + QStringLiteral("/.mixxx/mixxx.cfg"));
++    if (cfg.open(QIODevice::ReadOnly | QIODevice::Text)) {
++        bool inRecording = false;
++        while (!cfg.atEnd()) {
++            const QString line = QString::fromUtf8(cfg.readLine()).trimmed();
++            if (line.startsWith(QLatin1Char('['))) {
++                inRecording = line == QStringLiteral("[Recording]");
++            } else if (inRecording && line.startsWith(QStringLiteral("Directory "))) {
++                dir = line.mid(10).trimmed();
++            }
++        }
++    }
++    return QDir::cleanPath(dir) + QLatin1Char('/');
++}
++
++class TapMenu : public QObject {
++  public:
++    explicit TapMenu(QTableView* pTable)
++            : QObject(pTable),
++              m_pTable(pTable) {
++    }
++
++  protected:
++    bool eventFilter(QObject* pWatched, QEvent* pEvent) override {
++        const QEvent::Type type = pEvent->type();
++        if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease) {
++            auto* pMouse = static_cast<QMouseEvent*>(pEvent);
++            if (pMouse->button() == Qt::LeftButton) {
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
++                const QPoint pos = pMouse->position().toPoint();
++#else
++                const QPoint pos = pMouse->pos();
++#endif
++                if (type == QEvent::MouseButtonPress) {
++                    pressed(pos);
++                } else {
++                    released(pos);
++                }
++            }
++        } else if (type == QEvent::TouchBegin || type == QEvent::TouchEnd) {
++            QPoint pos;
++            if (touchPos(static_cast<QTouchEvent*>(pEvent), &pos)) {
++                if (type == QEvent::TouchBegin) {
++                    pressed(pos);
++                } else {
++                    released(pos);
++                }
++            }
++        }
++        return QObject::eventFilter(pWatched, pEvent);
++    }
++
++  private:
++    static bool touchPos(QTouchEvent* pTouch, QPoint* pPos) {
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
++        if (pTouch->points().isEmpty()) {
++            return false;
++        }
++        *pPos = pTouch->points().first().position().toPoint();
++#else
++        if (pTouch->touchPoints().isEmpty()) {
++            return false;
++        }
++        *pPos = pTouch->touchPoints().first().pos().toPoint();
++#endif
++        return true;
++    }
++
++    void pressed(const QPoint& pos) {
++        m_pressPos = pos;
++        m_pressTime.start();
++        m_armed = true;
++    }
++
++    // A tap: little movement, quickly released, on a row that is a recording.
++    void released(const QPoint& pos) {
++        if (!m_armed || !m_pTable) {
++            return;
++        }
++        m_armed = false;
++        if ((pos - m_pressPos).manhattanLength() > 20 || m_pressTime.elapsed() > 700) {
++            return;
++        }
++        const QModelIndex index = m_pTable->indexAt(pos);
++        if (!index.isValid()) {
++            return;
++        }
++        auto* pTrackModel = dynamic_cast<TrackModel*>(m_pTable->model());
++        if (!pTrackModel) {
++            return;
++        }
++        const QString location = QDir::cleanPath(pTrackModel->getTrackLocation(index));
++        if (location.isEmpty() || !location.startsWith(recordingsDir())) {
++            return;
++        }
++        const QPersistentModelIndex row(index);
++        const QPoint globalPos = m_pTable->viewport()->mapToGlobal(pos);
++        QTimer::singleShot(0, this, [this, location, row, globalPos] {
++            showMenu(location, row, globalPos);
++        });
++    }
++
++    void showMenu(const QString& location,
++            const QPersistentModelIndex& row,
++            const QPoint& globalPos) {
++        if (!m_pTable) {
++            return;
++        }
++        const QString name = QFileInfo(location).completeBaseName();
++        QMenu menu(m_pTable);
++        menu.setStyleSheet(QString::fromLatin1(kTapMenuStyle));
++        menu.addAction(name)->setEnabled(false);
++        menu.addSeparator();
++        QAction* pCopy = menu.addAction(QStringLiteral("Copy to USB"));
++        QAction* pMove = menu.addAction(QStringLiteral("Move to USB"));
++        QAction* pRename = menu.addAction(QStringLiteral("Rename"));
++        QAction* pDelete = menu.addAction(QStringLiteral("Delete"));
++        menu.addSeparator();
++        menu.addAction(QStringLiteral("Cancel"));
++        QAction* pChosen = menu.exec(globalPos);
++        if (!pChosen || !m_pTable) {
++            return;
++        }
++        if (pChosen == pRename) {
++            renameRecording(location);
++            return;
++        }
++        if (pChosen == pDelete) {
++            QMessageBox ask(QMessageBox::Warning,
++                    QStringLiteral("Delete recording"),
++                    QStringLiteral("Delete %1?\nThis can't be undone.").arg(name),
++                    QMessageBox::Yes | QMessageBox::Cancel,
++                    m_pTable);
++            ask.setStyleSheet(QString::fromLatin1(kTapBoxStyle));
++            if (ask.exec() == QMessageBox::Yes) {
++                run({QStringLiteral("delete"), location}, row, true, QString());
++            }
++            return;
++        }
++        if (pChosen != pCopy && pChosen != pMove) {
++            return;
++        }
++        // Which sticks are plugged in: one goes straight ahead, several ask.
++        QProcess list;
++        list.start(recSendPath(), {QStringLiteral("sticks")});
++        list.waitForFinished(3000);
++        QStringList mounts;
++        QStringList labels;
++        const QStringList lines = QString::fromUtf8(list.readAllStandardOutput())
++                                          .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
++        for (const QString& line : lines) {
++            const QStringList fields = line.split(QLatin1Char('\t'));
++            if (fields.size() >= 3) {
++                mounts.append(fields.at(0));
++                labels.append(QStringLiteral("%1  (%2 MB free)").arg(fields.at(1), fields.at(2)));
++            }
++        }
++        if (mounts.isEmpty()) {
++            notify(QStringLiteral("No USB stick plugged in."), true);
++            return;
++        }
++        QString stick = mounts.first();
++        if (mounts.size() > 1) {
++            QMenu pick(m_pTable);
++            pick.setStyleSheet(QString::fromLatin1(kTapMenuStyle));
++            pick.addAction(QStringLiteral("Which USB stick?"))->setEnabled(false);
++            pick.addSeparator();
++            QList<QAction*> choices;
++            for (const QString& label : std::as_const(labels)) {
++                choices.append(pick.addAction(label));
++            }
++            pick.addSeparator();
++            pick.addAction(QStringLiteral("Cancel"));
++            const int chosen = choices.indexOf(pick.exec(globalPos));
++            if (chosen < 0 || !m_pTable) {
++                return;
++            }
++            stick = mounts.at(chosen);
++        }
++        const bool move = pChosen == pMove;
++        run({move ? QStringLiteral("move") : QStringLiteral("copy"), location, stick},
++                row,
++                move,
++                QStringLiteral("%1 %2 to %3...")
++                        .arg(move ? QStringLiteral("Moving") : QStringLiteral("Copying"),
++                                name,
++                                QFileInfo(stick).fileName()));
++    }
++
++    // Shows or hides the on-screen keyboard: the same request the search box
++    // uses, or a press of the KBD button if that request is not there.
++    static void setKeyboard(bool show) {
++        const ConfigKey request(QStringLiteral("[Pioneered]"), QStringLiteral("osk_req"));
++        if (ControlObject::exists(request)) {
++            ControlObject::set(request, show ? 1.0 : 0.0);
++            return;
++        }
++        const ConfigKey button(QStringLiteral("[Pioneered]"), QStringLiteral("osk"));
++        ControlObject::set(button, 1.0);
++        ControlObject::set(button, 0.0);
++    }
++
++    // Reads the folder again so a renamed file shows its new name.
++    void refreshFolder(const QString& dir) {
++        if (!m_pTable) {
++            return;
++        }
++        QAbstractItemModel* pModel = m_pTable->model();
++        if (auto* pProxy = dynamic_cast<QSortFilterProxyModel*>(pModel)) {
++            pModel = pProxy->sourceModel();
++        }
++        if (auto* pBrowse = dynamic_cast<BrowseTableModel*>(pModel)) {
++            pBrowse->setPath(mixxx::FileAccess(mixxx::FileInfo(dir)));
++        }
++    }
++
++    void renameRecording(const QString& location) {
++        const QFileInfo info(location);
++        const QString oldName = info.completeBaseName();
++        QInputDialog dialog(m_pTable);
++        dialog.setWindowTitle(QStringLiteral("Rename recording"));
++        dialog.setLabelText(QStringLiteral("New name:"));
++        dialog.setTextValue(oldName);
++        dialog.setOkButtonText(QStringLiteral("Rename"));
++        dialog.setStyleSheet(QString::fromLatin1(kTapBoxStyle) +
++                QStringLiteral("QLineEdit { font-size: 28px; min-width: 760px; padding: 10px; }"));
++        dialog.adjustSize();
++        // Near the top, so the on-screen keyboard does not cover it.
++        if (QWidget* pWindow = m_pTable->window()) {
++            const QRect area = pWindow->geometry();
++            dialog.move(area.center().x() - dialog.width() / 2, area.top() + 60);
++        }
++        QTimer::singleShot(200, &dialog, [] {
++            setKeyboard(true);
++        });
++        const int result = dialog.exec();
++        setKeyboard(false);
++        if (result != QDialog::Accepted || !m_pTable) {
++            return;
++        }
++        const QString newName = dialog.textValue().trimmed();
++        if (newName.isEmpty() || newName == oldName) {
++            return;
++        }
++        QProcess proc;
++        proc.start(recSendPath(), {QStringLiteral("rename"), location, newName});
++        proc.waitForFinished(5000);
++        const QStringList lines = QString::fromUtf8(proc.readAllStandardOutput())
++                                          .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
++        QString message = lines.isEmpty()
++                ? QStringLiteral("ERROR nothing came back")
++                : lines.last().trimmed();
++        const bool ok = proc.exitStatus() == QProcess::NormalExit &&
++                proc.exitCode() == 0 && message.startsWith(QStringLiteral("OK "));
++        if (message.startsWith(QStringLiteral("OK ")) ||
++                message.startsWith(QStringLiteral("ERROR "))) {
++            message = message.section(QLatin1Char(' '), 1);
++        }
++        if (!message.isEmpty()) {
++            message[0] = message.at(0).toUpper();
++        }
++        if (ok) {
++            refreshFolder(info.absolutePath());
++        }
++        notify(message, !ok);
++    }
++
++    void run(const QStringList& args,
++            const QPersistentModelIndex& row,
++            bool removesFile,
++            const QString& busyText) {
++        QPointer<QMessageBox> pBusy;
++        if (!busyText.isEmpty()) {
++            pBusy = new QMessageBox(QMessageBox::NoIcon,
++                    QStringLiteral("Recordings"),
++                    busyText,
++                    QMessageBox::NoButton,
++                    m_pTable);
++            pBusy->setStyleSheet(QString::fromLatin1(kTapBoxStyle));
++            pBusy->setAttribute(Qt::WA_DeleteOnClose);
++            pBusy->setModal(false);
++            pBusy->show();
++        }
++        auto* pProc = new QProcess(this);
++        connect(pProc,
++                &QProcess::errorOccurred,
++                this,
++                [this, pProc, pBusy](QProcess::ProcessError error) {
++                    if (error != QProcess::FailedToStart) {
++                        return;
++                    }
++                    if (pBusy) {
++                        pBusy->close();
++                    }
++                    notify(QStringLiteral("Could not start rec-send."), true);
++                    pProc->deleteLater();
++                });
++        connect(pProc,
++                QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
++                this,
++                [this, pProc, pBusy, row, removesFile](int exitCode, QProcess::ExitStatus) {
++                    if (pBusy) {
++                        pBusy->close();
++                    }
++                    const QStringList lines = QString::fromUtf8(pProc->readAllStandardOutput())
++                                                      .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
++                    QString message = lines.isEmpty()
++                            ? QStringLiteral("ERROR nothing came back")
++                            : lines.last().trimmed();
++                    const bool ok = exitCode == 0 && message.startsWith(QStringLiteral("OK "));
++                    if (message.startsWith(QStringLiteral("OK ")) ||
++                            message.startsWith(QStringLiteral("ERROR "))) {
++                        message = message.section(QLatin1Char(' '), 1);
++                    }
++                    if (!message.isEmpty()) {
++                        message[0] = message.at(0).toUpper();
++                    }
++                    if (ok && removesFile && row.isValid() && m_pTable && m_pTable->model()) {
++                        m_pTable->model()->removeRow(row.row(), row.parent());
++                    }
++                    notify(message, !ok);
++                    pProc->deleteLater();
++                });
++        pProc->start(recSendPath(), args);
++    }
++
++    void notify(const QString& text, bool error) {
++        if (!m_pTable) {
++            return;
++        }
++        auto* pBox = new QMessageBox(error ? QMessageBox::Warning : QMessageBox::Information,
++                QStringLiteral("Recordings"),
++                text,
++                QMessageBox::Ok,
++                m_pTable);
++        pBox->setStyleSheet(QString::fromLatin1(kTapBoxStyle));
++        pBox->setAttribute(Qt::WA_DeleteOnClose);
++        pBox->setModal(false);
++        pBox->show();
++        QTimer::singleShot(error ? 10000 : 4000, pBox, &QWidget::close);
++    }
++
++    QPointer<QTableView> m_pTable;
++    QPoint m_pressPos;
++    QElapsedTimer m_pressTime;
++    bool m_armed = false;
++};
++
++} // namespace
++
+ HeaderViewState::HeaderViewState(const WTrackTableViewHeader& headers) {
+     QAbstractItemModel* model = headers.model();
+     for (int vi = 0; vi < headers.count(); ++vi) {
+@@ -169,6 +760,56 @@
+     m_hiddenColumnSizes.clear();
+     restoreHeaderState();
+ 
++    // Pioneered: after the user changes the layout -- moved, resized or
++    // re-sorted -- save it half a second after it stops changing, and put it
++    // in the shared layout. Changes nobody touched the header for are only
++    // saved as this list's own, the way Mixxx always did.
++    if (!findChild<QTimer*>(QStringLiteral("PioneeredHeaderSaveTimer"))) {
++        auto* pWatcher = new TouchWatcher(this);
++        installEventFilter(pWatcher);
++        viewport()->installEventFilter(pWatcher);
++        auto* pSaveTimer = new QTimer(this);
++        pSaveTimer->setObjectName(QStringLiteral("PioneeredHeaderSaveTimer"));
++        pSaveTimer->setSingleShot(true);
++        pSaveTimer->setInterval(500);
++        connect(pSaveTimer, &QTimer::timeout, this, [this] {
++            saveHeaderState();
++            if (property("pioneeredTouched").toBool()) {
++                setProperty("pioneeredTouched", false);
++                writeSharedLayout(*this);
++            }
++        });
++        auto restart = [pSaveTimer] {
++            if (!s_applyingSharedLayout) {
++                pSaveTimer->start();
++            }
++        };
++        connect(this, &QHeaderView::sectionMoved, pSaveTimer, restart);
++        connect(this, &QHeaderView::sectionResized, pSaveTimer, restart);
++        connect(this, &QHeaderView::sortIndicatorChanged, pSaveTimer, restart);
++    }
++    // Pioneered: tap menu for recordings (Copy to USB / Move to USB / Delete).
++    if (auto* pTable = qobject_cast<QTableView*>(parentWidget())) {
++        if (!pTable->property("pioneeredTapMenu").toBool()) {
++            pTable->setProperty("pioneeredTapMenu", true);
++            pTable->viewport()->installEventFilter(new TapMenu(pTable));
++        }
++    }
++    // And lay the shared layout over the list once more after the view has
++    // finished its own column set-up, which runs after this returns.
++    QTimer::singleShot(0, this, [this] {
++        applySharedLayout(this);
++        if (count() > 0 && hiddenSectionCount() >= count()) {
++            auto* pTrackModel = dynamic_cast<TrackModel*>(model());
++            s_applyingSharedLayout = true;
++            for (int li = 0; li < count(); ++li) {
++                setSectionHidden(li, pTrackModel && pTrackModel->isColumnHiddenByDefault(li));
++            }
++            s_applyingSharedLayout = false;
++            qInfo() << "Pioneered columns: list had no visible column, showing Mixxx's defaults";
++        }
++    });
++
+     // Here we can override values to prevent restoring corrupt values from database
+     setSectionsMovable(true);
+ 
+@@ -254,6 +895,11 @@
+         return;
+     }
+ 
++    // Pioneered: the shared layout, once there is one, wins over this list's own.
++    if (applySharedLayout(this)) {
++        return;
++    }
++
+     const QString headerStateString = pTrackModel->getModelSetting("header_state_pb");
+     if (headerStateString.isNull()) {
+         loadDefaultHeaderState();
+@@ -289,7 +935,7 @@
+         return false;
+     }
+     const QString headerStateString = pTrackModel->getModelSetting("header_state_pb");
+-    return !headerStateString.isNull();
++    return !headerStateString.isNull() || QFile::exists(sharedLayoutPath());
+ }
+ 
+ void WTrackTableViewHeader::clearActions() {

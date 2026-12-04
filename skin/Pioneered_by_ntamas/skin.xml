@@ -9,14 +9,12 @@
 		<attributes>
 			<attribute config_key="[Master],num_decks">4</attribute>
 			<attribute config_key="[Pioneered],cpu">0</attribute>
-			<!-- The box boots in 4 DECK. These three and the show_wf/card flags
-			     below are one row of the deck-mode table in topbar.xml, and they
-			     have to stay that row: a mode button rewrites all of them at
-			     once, so a default that mixed two modes would show a layout no
-			     button can produce until one is pressed. -->
 			<attribute config_key="[Pioneered],mode2">0</attribute>
 			<attribute config_key="[Pioneered],mode24">0</attribute>
-			<attribute config_key="[Pioneered],mode4">1</attribute>
+			<attribute config_key="[Pioneered],mode4">0</attribute>
+			<attribute config_key="[Pioneered],disp2">0</attribute>
+			<attribute config_key="[Pioneered],disp24">0</attribute>
+			<attribute config_key="[Pioneered],disp4">1</attribute>
 			<attribute config_key="[Pioneered],show_wf1">1</attribute>
 			<attribute config_key="[Pioneered],show_wf2">1</attribute>
 			<attribute config_key="[Pioneered],show_wf3">1</attribute>
@@ -53,9 +51,19 @@
 			<attribute config_key="[Pioneered],osk_req">0</attribute>
 			<attribute config_key="[Pioneered],profile2">0</attribute>
 			<attribute config_key="[Pioneered],temp">0</attribute>
-			<attribute config_key="[Pioneered],load">0</attribute>
-			<attribute config_key="[Pioneered],audio_btn">0</attribute>
 			<attribute config_key="[Pioneered],prefs_btn">0</attribute>
+                  <attribute persist="true" config_key="[Pioneered],jog_bend">1</attribute>
+                  <attribute persist="true" config_key="[Pioneered],zoom_widest">32</attribute>
+                  <attribute persist="true" config_key="[Pioneered],jog_scale_l">1</attribute>
+                  <attribute persist="true" config_key="[Pioneered],jog_scale_r">1</attribute>
+                  <attribute persist="true" config_key="[Pioneered],cdj_mode">0</attribute>
+                  <attribute config_key="[Pioneered],ov_rgb">1</attribute>
+                  <attribute config_key="[Pioneered],ov_blue">0</attribute>
+                  <attribute config_key="[Pioneered],bpm_show1">1</attribute>
+                  <attribute config_key="[Pioneered],bpm_show2">1</attribute>
+                  <attribute config_key="[Pioneered],bpm_show3">1</attribute>
+                  <attribute config_key="[Pioneered],bpm_show4">1</attribute>
+			<attribute config_key="[Master],num_samplers">16</attribute>
 			<attribute config_key="[Pioneered],onair1">0</attribute>
 			<attribute config_key="[Pioneered],onair2">0</attribute>
 			<attribute config_key="[Pioneered],onair3">0</attribute>

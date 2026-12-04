@@ -1,0 +1,6 @@
+[Unit]
+Description=Recover Mixxx and the jog screens after the DDJ reconnects
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/djbox-ddj-recover

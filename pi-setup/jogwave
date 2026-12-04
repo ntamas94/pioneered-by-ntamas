@@ -1,0 +1,20 @@
+#!/bin/sh
+# jogwave density|rgb|3band -- jog-screen waveform style; rebuilds the jog waveforms
+case "$1" in density|rgb|3band) ;; *) echo "usage: jogwave density|rgb|3band"; exit 1;; esac
+sudo python3 - "$1" <<'EOF'
+import json, sys
+path = "/etc/djbox-jog-theme.json"
+try:
+    theme = json.load(open(path))
+except (OSError, ValueError):
+    theme = {}
+wave = theme.setdefault("waveform", {})
+wave["style"] = sys.argv[1]
+wave.setdefault("low", "#1d5fe6")
+wave.setdefault("mid", "#f09a28")
+wave.setdefault("high", "#f5ead6")
+json.dump(theme, open(path, "w"), indent=2)
+print("jog waveform style:", sys.argv[1])
+EOF
+sudo rm -f /var/cache/djbox-art/*
+sudo systemctl restart djbox-ddj-bridge

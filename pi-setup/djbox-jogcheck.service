@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the jog screens once the DJ box is up
+After=djbox-ddj-bridge.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/djbox-jogcheck
+
+[Install]
+WantedBy=multi-user.target

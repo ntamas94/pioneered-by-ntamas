@@ -1,0 +1,26 @@
+#!/bin/sh
+# jogtheme KEY VALUE -- change one jog-waveform setting and rebuild the jog waveforms
+#   band_gain  size of the orange core (0.9; lower = more blue showing)
+#   high_bias  how long the core stays orange before turning cream (2.0; higher = more orange)
+#   low / mid / high   the three colours, e.g. jogtheme mid "#ff8800"
+#   style      3band, rgb or density
+if [ $# -ne 2 ]; then
+    sed -n '2,7p' "$0"
+    sudo python3 -c "import json; print(json.dumps(json.load(open('/etc/djbox-jog-theme.json')).get('waveform', {}), indent=2))"
+    exit 1
+fi
+sudo python3 - "$1" "$2" <<'PY'
+import json, sys
+path = "/etc/djbox-jog-theme.json"
+theme = json.load(open(path))
+key, value = sys.argv[1], sys.argv[2]
+try:
+    value = float(value)
+except ValueError:
+    pass
+theme.setdefault("waveform", {})[key] = value
+json.dump(theme, open(path, "w"), indent=2)
+print("jog waveform %s = %s" % (key, value))
+PY
+sudo rm -f /var/cache/djbox-art/*
+sudo systemctl restart djbox-ddj-bridge

@@ -1,0 +1,11 @@
+{
+  "title_size": 11,
+  "waveform": {
+    "style": "3band",
+    "low": "#1d5fe6",
+    "mid": "#f09a28",
+    "high": "#f5ead6",
+    "band_gain": 0.7,
+    "high_bias": 2.0
+  }
+}

@@ -1,0 +1,28 @@
+#!/bin/sh
+# buildwatch [install] -- follow the newest Mixxx build live until it finishes.
+# With "install": when it succeeds, install it, refresh the backup copy and
+# restart Mixxx. Ctrl+C stops watching; the build itself keeps going.
+log=$(ls -t ~/build/build-*.log 2>/dev/null | head -n 1)
+[ -n "$log" ] || { echo "no build log found"; exit 1; }
+echo "following $log"
+while pgrep -f 'cmake --build' > /dev/null; do
+    printf '\r\033[K%s' "$(tail -n 1 "$log" | cut -c1-110)"
+    sleep 2
+done
+printf '\r\033[K'
+if tail -n 3 "$log" | grep -q 'Built target mixxx'; then
+    echo "build finished: Built target mixxx"
+    if [ "$1" = install ]; then
+        sudo rm -f /usr/local/bin/mixxx
+        if sudo cmake --install ~/build/mixxx-2.5.6/build > /tmp/install.log 2>&1; then
+            echo "installed"
+            cp /usr/local/bin/mixxx ~/build/mixxx-good && echo "backup copy updated"
+            mixxx-restart --hard
+        else
+            echo "install failed - see /tmp/install.log"
+        fi
+    fi
+else
+    echo "build stopped without finishing - errors:"
+    grep -E 'error|Error' "$log" | head -n 10 | cut -c1-160
+fi

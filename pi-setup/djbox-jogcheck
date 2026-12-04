@@ -1,0 +1,24 @@
+#!/bin/sh
+# djbox-jogcheck -- at boot: wait until Mixxx's audio to the DDJ is running, give the
+# bridge 20 s to unlock the jog screens, then check; if they weren't unlocked
+# properly, run jogfix once. No audio within 2 minutes also means jogfix.
+log() { logger -t djbox-jogcheck "$*"; }
+running() {
+    card=$(awk '/DDJ1000/ {print $1; exit}' /proc/asound/cards)
+    grep -q RUNNING "/proc/asound/card$card/pcm0p/sub0/status" 2>/dev/null
+}
+waited=0
+until running; do
+    sleep 2; waited=$((waited + 2))
+    if [ "$waited" -ge 120 ]; then
+        log "no audio to the DDJ 2 minutes after boot - running jogfix"
+        /usr/local/bin/jogfix | logger -t djbox-jogcheck
+        exit 0
+    fi
+done
+sleep 20
+last=$(journalctl -u djbox-ddj-bridge -b --no-pager | grep -E 'authenticated|answering anyway|already unlocked|waiting for audio|letting it settle' | tail -n 1)
+case "$last" in
+    *"authenticated"*|*"already unlocked"*) log "jog screens fine: ${last##*: }" ;;
+    *) log "jog screens not unlocked (${last##*: }) - running jogfix"; /usr/local/bin/jogfix | logger -t djbox-jogcheck ;;
+esac

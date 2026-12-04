@@ -1,0 +1,10 @@
+[Unit]
+Description=Clear dead USB mounts so sticks keep their own names
+Before=djbox-udiskie.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/djbox-usb-cleanup
+
+[Install]
+WantedBy=multi-user.target

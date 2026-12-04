@@ -1,0 +1,32 @@
+#!/bin/sh
+# jogfix -- bring the jog screens back the way a reboot does: a fresh USB connection
+# for the DDJ (it allows one unlock per connection), then Mixxx and the bridge.
+dev=""
+for d in /sys/bus/usb/devices/*; do
+    [ "$(cat "$d/idVendor" 2>/dev/null)" = 2b73 ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = 0020 ] && dev=$d
+done
+[ -n "$dev" ] || { echo "DDJ-1000 not found on USB - check its cable and power"; exit 1; }
+echo "restarting the DDJ's USB connection"
+sudo systemctl stop djbox-ddj-bridge
+since=$(date "+%Y-%m-%d %H:%M:%S")
+# A real USB reset, the same as replugging -- detaching it inside Linux leaves
+# the DDJ on its old connection, and it only unlocks once per connection.
+sudo python3 -c "import fcntl, os; fd = os.open('/dev/bus/usb/%03d/%03d' % ($(cat "$dev/busnum"), $(cat "$dev/devnum")), os.O_WRONLY); fcntl.ioctl(fd, 21780, 0); os.close(fd)"
+sleep 3
+for i in $(seq 1 20); do grep -q DDJ1000 /proc/asound/cards && break; sleep 1; done
+grep -q DDJ1000 /proc/asound/cards || { echo "the DDJ didn't come back - switch it off and on, then run jogfix again"; exit 1; }
+echo "restarting Mixxx and the bridge"
+pkill -KILL -x mixxx
+sudo systemctl start djbox-ddj-bridge
+for i in $(seq 1 60); do
+    if journalctl -u djbox-ddj-bridge --since "$since" --no-pager | grep -q 'authenticated'; then
+        echo "jog screens unlocked"
+        exit 0
+    fi
+    sleep 1
+done
+if journalctl -u djbox-ddj-bridge --since "$since" --no-pager | grep -q "already unlocked"; then
+    echo "the DDJ did not ask to be unlocked - switch it off and on, and wait a minute"
+else
+    echo "no unlock yet - send: journalctl -u djbox-ddj-bridge -n 12"
+fi

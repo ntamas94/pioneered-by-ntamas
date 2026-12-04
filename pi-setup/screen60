@@ -1,0 +1,44 @@
+#!/bin/bash
+# screen60        try the touchscreen at exactly 60 Hz; switches back unless you confirm
+# screen60 keep   set 60 Hz at every session start from now on
+# screen60 undo   back to the panel's own mode (61.52 Hz)
+export DISPLAY=:0
+OUT=HDMI-1
+NAME=1920x1200_60
+LINE="164.34 1920 2008 2052 2200 1200 1204 1209 1245 +hsync +vsync"
+XINIT="$HOME/.xinitrc"
+
+add_mode() {
+    xrandr --newmode "$NAME" $LINE 2>/dev/null
+    xrandr --addmode "$OUT" "$NAME" 2>/dev/null
+}
+rate() {
+    xrandr --verbose | grep -A20 "^$OUT" | grep -m1 -o '[0-9.]*Hz$'
+}
+
+case "$1" in
+keep)
+    if ! grep -q 'djbox-screen60' "$XINIT"; then
+        sed -i "/^exec \/usr\/local\/bin\/mixxx-session/i # djbox-screen60: run the touchscreen at exactly 60 Hz, the rate Mixxx draws at\nxrandr --newmode $NAME $LINE 2>/dev/null; xrandr --addmode $OUT $NAME 2>/dev/null; xrandr --output $OUT --mode $NAME" "$XINIT"
+    fi
+    grep -n -A1 'djbox-screen60' "$XINIT"
+    ;;
+undo)
+    sed -i '/djbox-screen60/,+1d' "$XINIT"
+    xrandr --output "$OUT" --auto
+    echo "back to the panel's own mode: $(rate)"
+    ;;
+*)
+    old=$(xrandr --verbose | sed -n "s/^$OUT .*(\(0x[0-9a-f]*\)).*/\1/p")
+    add_mode
+    xrandr --output "$OUT" --mode "$NAME" || { echo "the screen refused the mode - nothing changed"; exit 1; }
+    echo "screen now at $(rate). If the picture looks right, type y and Enter within 20 seconds."
+    read -r -t 20 answer
+    if [ "$answer" = "y" ]; then
+        echo "kept for now - run 'screen60 keep' to make it permanent"
+    else
+        xrandr --output "$OUT" --mode "$old"
+        echo "switched back to $(rate)"
+    fi
+    ;;
+esac

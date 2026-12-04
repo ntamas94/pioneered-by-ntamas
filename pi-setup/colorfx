@@ -1,0 +1,164 @@
+#!/usr/bin/python3
+"""colorfx [room|plate|echo] [mixxx|r2|r3] [mixxx|calf]
+Build the four Color FX presets -- CFX Filter, CFX Pitch, CFX Crush and CFX Echo (the
+DUB ECHO button's effect) -- put them first in the quick-effect list, make CFX Filter
+every deck's starting quick effect, and restart Mixxx. The second choice is the pitch
+engine (Mixxx's own or Rubber Band R2/R3), the third the crusher (Mixxx's or Calf)."""
+import copy, os, re, shutil, subprocess, sys, time
+import xml.etree.ElementTree as ET
+home = os.path.expanduser('~/.mixxx/')
+chains = home + 'effects/chains/'
+FX = home + 'effects.xml'
+PFX = 'org.mixxx.effects.'
+args = [a.lower() for a in sys.argv[1:]] + [None, None, None]
+slot4 = args[0] or 'reverb'
+pitch_engine = args[1] or 'mixxx'
+crush_engine = args[2] or 'pioneer'
+if slot4 not in ('reverb', 'room', 'plate', 'echo') or pitch_engine not in ('mixxx', 'r2', 'r3') \
+        or crush_engine not in ('mixxx', 'calf', 'pioneer'):
+    sys.exit(__doc__)
+RB = 'http://breakfastquay.com/rdf/lv2-rubberband#' + ('r3stereo' if pitch_engine == 'r3' else 'stereo')
+NAMES = ['CFX Filter', 'CFX Pitch', 'CFX Crush', 'CFX Echo']
+
+def template(effect, preferred):
+    for name in preferred + sorted(os.listdir(chains)):
+        path = chains + name
+        if not name.endswith('.xml') or not os.path.exists(path) or name.startswith('CFX'):
+            continue
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError:
+            continue
+        for e in root.iter('Effect'):
+            if (e.findtext('Id') or '').strip() == PFX + effect:
+                return copy.deepcopy(e)
+    sys.exit('no preset to copy the %s effect from' % effect)
+
+def setp(el, pid, value=None, link=None, inversion=None):
+    for p in el.iter('Parameter'):
+        if (p.findtext('Id') or '').strip() == pid:
+            if value is not None:
+                p.find('Value').text = '%g' % value
+            if link is not None:
+                p.find('LinkType').text = link
+            if inversion is not None and p.find('LinkInversion') is not None:
+                p.find('LinkInversion').text = str(inversion)
+            return
+    print('note: %s has no setting called %s' % ((el.findtext('Id') or '').strip(), pid))
+
+def lv2(uri, params):
+    e = ET.Element('Effect')
+    ET.SubElement(e, 'MetaParameterValue').text = '0.5'
+    ET.SubElement(e, 'Id').text = uri
+    ET.SubElement(e, 'BackendType').text = 'LV2'
+    box = ET.SubElement(e, 'Parameters')
+    for pid, (value, link, inv) in params.items():
+        p = ET.SubElement(box, 'Parameter')
+        for tag, text in (('Id', pid), ('Value', '%g' % value), ('LinkType', link),
+                          ('LinkInversion', str(inv)), ('Hidden', '0')):
+            ET.SubElement(p, tag).text = text
+    return e
+
+# The original C_Crush preset is clean at 12 o'clock and crushed at the ends, so its
+# setting means "full at the centre"; the other value means "nothing at the centre".
+crush_inv = 1
+try:
+    for p in ET.parse(chains + 'C_Crush.xml').getroot().iter('Parameter'):
+        if (p.findtext('Id') or '').strip() == 'bit_depth':
+            crush_inv = int(float(p.findtext('LinkInversion') or 1))
+except (OSError, ET.ParseError):
+    pass
+wet_inv = 1 - crush_inv
+
+filt = template('moogladder4filter', ['Moog Filter.xml'])
+if pitch_engine == 'mixxx':
+    pitch = template('pitchshift', ['Pitch Shift.xml'])
+    setp(pitch, 'range', 1, 'NONE')          # fixed range: only the pitch follows the knob
+    setp(pitch, 'semitonesMode', 0, 'NONE')  # a smooth bend, not semitone steps
+else:
+    info = subprocess.run(['lv2info', RB], capture_output=True, text=True).stdout
+    port = 'cents'
+    for sym in ('semitones', 'octaves'):
+        block = next((b for b in info.split('\n\tPort ')[1:] if re.search(r'Symbol:\s*%s\b' % sym, b)), '')
+        if block and 'integer' not in block.lower():
+            port = sym
+            break
+    pitch = lv2(RB, {p: (0, 'LINKED' if p == port else 'NONE', 0) for p in ('cents', 'semitones', 'octaves')})
+    pitch.find('Parameters').extend(lv2(RB, {'formant': (0, 'NONE', 0), 'wetdry': (0, 'NONE', 0)}).find('Parameters'))
+if crush_engine in ('mixxx', 'pioneer'):
+    crush = template('bitcrusher', ['C_Crush.xml'])
+    setp(crush, 'downsample', 1, 'NONE')     # no sample-rate wrecking: bit depth only
+else:
+    crush = lv2('http://calf.sourceforge.net/plugins/Crusher', {
+        'bits': (16, 'LINKED_LEFT_RIGHT', crush_inv), 'samples': (1, 'NONE', 0), 'mode': (0, 'NONE', 0),
+        'morph': (0.5, 'NONE', 0), 'anti_aliasing': (1, 'NONE', 0), 'dc': (1, 'NONE', 0), 'lfo': (0, 'NONE', 0),
+        'level_in': (1, 'NONE', 0), 'level_out': (1, 'NONE', 0), 'bypass': (0, 'NONE', 0)})
+crush_extra = []
+if crush_engine == 'pioneer':
+    # Pioneer CRUSH: the crusher plus a filter, low-pass to the left, high-pass to the right.
+    side = template('filter', ['Filter.xml'])
+    setp(side, 'q', 1.2)
+    crush_extra = [side]
+if slot4 == 'room':
+    four = lv2('urn:dragonfly:room', {
+        'dry_level': (100, 'NONE', 0), 'early_level': (0, 'LINKED_LEFT_RIGHT', wet_inv),
+        'late_level': (0, 'LINKED_LEFT_RIGHT', wet_inv), 'early_send': (20, 'NONE', 0),
+        'size': (16, 'NONE', 0), 'decay': (1.6, 'NONE', 0), 'predelay': (10, 'NONE', 0),
+        'diffuse': (70, 'NONE', 0), 'in_low_cut': (120, 'NONE', 0), 'in_high_cut': (9000, 'NONE', 0),
+        'low_boost': (0, 'NONE', 0), 'width': (100, 'NONE', 0)})
+elif slot4 == 'plate':
+    four = lv2('urn:dragonfly:plate', {
+        'dry_level': (100, 'NONE', 0), 'early_level': (0, 'LINKED_LEFT_RIGHT', wet_inv),
+        'decay': (1.8, 'NONE', 0), 'predelay': (10, 'NONE', 0), 'low_cut': (150, 'NONE', 0),
+        'high_cut': (10000, 'NONE', 0), 'early_damp': (9000, 'NONE', 0), 'algorithm': (1, 'NONE', 0),
+        'width': (100, 'NONE', 0)})
+elif slot4 == 'reverb':
+    four = template('reverb', ['Reverb.xml'])
+    setp(four, 'send_amount', 0, 'LINKED_LEFT_RIGHT', wet_inv)
+    setp(four, 'decay', 0.6, 'NONE')
+    setp(four, 'damping', 0.4, 'NONE')
+    setp(four, 'bandwidth', 1.0, 'NONE')
+else:
+    four = template('echo', ['Echo.xml'])
+    setp(four, 'send_amount', 0, 'LINKED_LEFT_RIGHT', wet_inv)
+    setp(four, 'feedback_amount', 0.55, 'NONE')
+    setp(four, 'delay_time', 0.5, 'NONE')
+    setp(four, 'quantize', 1, 'NONE')
+
+def chain(name, *effects):
+    root = ET.Element('EffectChain')
+    ET.SubElement(root, 'Name').text = name
+    ET.SubElement(root, 'MixMode').text = 'DRY/WET'
+    ET.SubElement(root, 'SuperParameterValue').text = '0.5'
+    box = ET.SubElement(root, 'Effects')
+    for effect in effects:
+        m = effect.find('MetaParameterValue')
+        if m is not None:
+            m.text = '0.5'
+        box.append(effect)
+    ET.indent(root, space=' ')
+    return ET.ElementTree(root)
+
+subprocess.run(['pkill', '-KILL', '-x', 'mixxx'])  # so it cannot write its old effect settings back
+time.sleep(1)
+for name, effects in zip(NAMES, ([filt], [pitch], [crush] + crush_extra, [four])):
+    chain(name, *effects).write(chains + name + '.xml', encoding='utf-8', xml_declaration=True)
+# One chain holding all four, switched on and off by the buttons instead of reloaded,
+# so changing effect never rebuilds anything.
+# 1 FILTER's Moog filter, 2 NOISE's crusher, 3 NOISE's own filter, 4 DUB ECHO.
+# PITCH uses the deck's key control, so it needs no slot here.
+chain('CFX All', *[copy.deepcopy(e) for e in (filt, crush, (crush_extra or [filt])[0], four)]).write(
+    chains + 'CFX All.xml', encoding='utf-8', xml_declaration=True)
+if os.path.exists(chains + 'CFX.xml'):
+    os.remove(chains + 'CFX.xml')
+if not os.path.exists(FX + '.before-colorfx'):
+    shutil.copy(FX, FX + '.before-colorfx')
+t = open(FX, encoding='utf-8').read()
+t = re.sub(r'\s*<ChainPresetName>CFX[^<]*</ChainPresetName>', '', t)
+t = re.sub(r'(<ChainPresetName group="\[Channel[1-4]\]">)[^<]*(</ChainPresetName>)', r'\1CFX All\2', t)
+m = re.search(r'(<QuickEffectPresetList>)(\s*)', t)
+assert m, 'no quick-effect list in effects.xml'
+t = t[:m.end(1)] + ''.join('%s<ChainPresetName>%s</ChainPresetName>' % (m.group(2), n) for n in ['CFX All'] + NAMES) + t[m.end(1):]
+open(FX, 'w', encoding='utf-8').write(t)
+print('Color FX presets: Moog filter, %s pitch, %s crusher, %s - Mixxx is restarting'
+      % (pitch_engine, crush_engine, slot4))

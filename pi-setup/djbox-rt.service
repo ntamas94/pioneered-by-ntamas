@@ -1,0 +1,9 @@
+[Unit]
+Description=Real-time priorities for Mixxx's audio path
+
+[Service]
+ExecStart=/usr/local/bin/djbox-rt
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

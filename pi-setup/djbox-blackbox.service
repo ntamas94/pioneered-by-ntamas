@@ -1,0 +1,9 @@
+[Unit]
+Description=DJ box black box recorder
+
+[Service]
+ExecStart=/usr/local/bin/djbox-blackbox
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
