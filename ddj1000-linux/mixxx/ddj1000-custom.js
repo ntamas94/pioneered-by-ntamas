@@ -676,60 +676,6 @@ DDJ1000Custom.colorGroup = function(d) {
     return "[QuickEffectRack1_[Channel" + d + "]]";
 };
 
-DDJ1000Custom.colorPush = function(group) {
-    var slot = DDJ1000Custom.colorFxSelected;
-    if (slot < 0) {
-        engine.setValue(group, "super1", 0.5);
-        return;
-    }
-    var pos = DDJ1000Custom.colorPos[group] || 0;
-    if (slot === 2) {
-        // NOISE: the crusher (effect 1) and the filter (effect 2) on separate
-        // curves. The crunch builds to its full amount crushHoldFrom of the way
-        // out and holds there; the filter keeps going to the end of the knob.
-        var a = Math.abs(pos);
-        var sign = pos < 0 ? -1 : 1;
-        var h = DDJ1000Custom.crushHoldFrom;
-        var crush = a <= h ? a / h : 1 - (1 - DDJ1000Custom.crushEndRatio) * (a - h) / (1 - h);
-        crush *= DDJ1000Custom.crushMax;
-        var filt = a * DDJ1000Custom.colorReach[2];
-        var unit = group.slice(0, -1);
-        engine.setValue(group, "super1", 0.5);
-        engine.setValue(unit + "_Effect1]", "meta", 0.5 + sign * crush / 2);
-        engine.setValue(unit + "_Effect2]", "meta", 0.5 + sign * filt / 2);
-        return;
-    }
-    var shaped = Math.pow(Math.abs(pos), DDJ1000Custom.colorCurves[slot]) * DDJ1000Custom.colorReach[slot];
-    engine.setValue(group, "super1", 0.5 + (pos < 0 ? -shaped : shaped) / 2);
-};
-
-DDJ1000Custom.colorFxSet = function(slot) {
-    if (DDJ1000Custom.colorPresetBase === undefined) {
-        DDJ1000Custom.colorPresetBase = engine.getValue(DDJ1000Custom.colorGroup(1), "loaded_chain_preset");
-    }
-    DDJ1000Custom.colorFxSelected = slot;
-    for (var d = 1; d <= 4; d++) {
-        var group = DDJ1000Custom.colorGroup(d);
-        engine.softTakeover(group, "super1", false);
-        if (slot >= 0) {
-            engine.setValue(group, "loaded_chain_preset", DDJ1000Custom.colorPresetBase + slot);
-        }
-        DDJ1000Custom.colorPush(group);
-    }
-    // A preset loads a moment later and resets its knob, so set it again then.
-    engine.beginTimer(250, function() {
-        for (var d = 1; d <= 4; d++) {
-            DDJ1000Custom.colorPush(DDJ1000Custom.colorGroup(d));
-        }
-    }, true);
-    console.warn("Pioneered Color FX: " + (slot < 0 ? "off" : DDJ1000Custom.colorFxNames[slot]));
-    // Set the board's lights (and with them its own on/off memory) to match,
-    // so a button left on from before a restart can't keep the board out of step.
-    for (var note in DDJ1000Custom.colorFxNotes) {
-        midi.sendShortMsg(0x96, parseInt(note, 10), DDJ1000Custom.colorFxNotes[note] === slot ? 0x7F : 0x00);
-    }
-};
-
 DDJ1000Custom.colorFxButton = function(channel, control, value) {
     var slot = DDJ1000Custom.colorFxNotes[control];
     if (slot === undefined) {
@@ -795,88 +741,6 @@ DDJ1000Custom.colorPush = function(group) {
     }
     var shaped = Math.pow(a, DDJ1000Custom.colorCurves[slot]) * DDJ1000Custom.colorReach[slot];
     DDJ1000Custom.colorMeta(group, DDJ1000Custom.colorUses[slot][0], 0.5 + sign * shaped / 2);
-};
-
-DDJ1000Custom.colorFxSet = function(slot) {
-    DDJ1000Custom.colorFxSelected = slot;
-    var uses = slot < 0 ? [] : DDJ1000Custom.colorUses[slot];
-    for (var d = 1; d <= 4; d++) {
-        var group = DDJ1000Custom.colorGroup(d);
-        engine.softTakeover(group, "super1", false);
-        engine.setValue(group, "super1", 0.5);
-        engine.setValue(group, "enabled", 1);
-        for (var e = 1; e <= 4; e++) {
-            DDJ1000Custom.colorMeta(group, e, 0.5);
-            engine.setValue(group.slice(0, -1) + "_Effect" + e + "]", "enabled", uses.indexOf(e) >= 0 ? 1 : 0);
-        }
-        DDJ1000Custom.colorPush(group);
-    }
-    console.warn("Pioneered Color FX: " + (slot < 0 ? "off" : DDJ1000Custom.colorFxNames[slot]));
-    for (var note in DDJ1000Custom.colorFxNotes) {
-        midi.sendShortMsg(0x96, parseInt(note, 10), DDJ1000Custom.colorFxNotes[note] === slot ? 0x7F : 0x00);
-    }
-};
-
-// -- Color FX: PITCH blends in and out (Pioneered) ---------------------------
-// The pitch shifter runs slightly behind the dry sound, so switching it straight
-// in or out jumps the beat. Its blend setting (parameter 3, added to Mixxx's
-// pitch shifter) glides over about 0.1 s: PITCH switches on at blend 0, warms
-// up, then blends in; switching away blends it out before switching it off.
-DDJ1000Custom.pitchBlendParam = "parameter3";
-
-DDJ1000Custom.colorFxSet = function(slot) {
-    var prev = DDJ1000Custom.colorFxSelected;
-    DDJ1000Custom.colorFxSelected = slot;
-    var uses = slot < 0 ? [] : DDJ1000Custom.colorUses[slot];
-    var pitchOn = uses.indexOf(2) >= 0;
-    var pitchWasOn = prev >= 0 && DDJ1000Custom.colorUses[prev].indexOf(2) >= 0;
-    for (var d = 1; d <= 4; d++) {
-        var group = DDJ1000Custom.colorGroup(d);
-        var unit = group.slice(0, -1);
-        var pitch = unit + "_Effect2]";
-        engine.softTakeover(group, "super1", false);
-        engine.setValue(group, "super1", 0.5);
-        engine.setValue(group, "enabled", 1);
-        for (var e = 1; e <= 4; e++) {
-            if (e !== 2) {
-                DDJ1000Custom.colorMeta(group, e, 0.5);
-                engine.setValue(unit + "_Effect" + e + "]", "enabled", uses.indexOf(e) >= 0 ? 1 : 0);
-            }
-        }
-        if (pitchOn && !pitchWasOn) {
-            DDJ1000Custom.colorMeta(group, 2, 0.5);
-            engine.setValue(pitch, DDJ1000Custom.pitchBlendParam, 0);
-            engine.setValue(pitch, "enabled", 1);
-        } else if (!pitchOn && pitchWasOn) {
-            engine.setValue(pitch, DDJ1000Custom.pitchBlendParam, 0);
-        } else if (!pitchOn) {
-            engine.setValue(pitch, "enabled", 0);
-        }
-        DDJ1000Custom.colorPush(group);
-    }
-    if (pitchOn && !pitchWasOn) {
-        engine.beginTimer(150, function() {
-            if (DDJ1000Custom.colorFxSelected === 1) {
-                for (var d = 1; d <= 4; d++) {
-                    engine.setValue(DDJ1000Custom.colorGroup(d).slice(0, -1) + "_Effect2]", DDJ1000Custom.pitchBlendParam, 1);
-                }
-            }
-        }, true);
-    } else if (!pitchOn && pitchWasOn) {
-        engine.beginTimer(200, function() {
-            if (DDJ1000Custom.colorFxSelected !== 1) {
-                for (var d = 1; d <= 4; d++) {
-                    var group = DDJ1000Custom.colorGroup(d);
-                    engine.setValue(group.slice(0, -1) + "_Effect2]", "enabled", 0);
-                    DDJ1000Custom.colorMeta(group, 2, 0.5);
-                }
-            }
-        }, true);
-    }
-    console.warn("Pioneered Color FX: " + (slot < 0 ? "off" : DDJ1000Custom.colorFxNames[slot]));
-    for (var note in DDJ1000Custom.colorFxNotes) {
-        midi.sendShortMsg(0x96, parseInt(note, 10), DDJ1000Custom.colorFxNotes[note] === slot ? 0x7F : 0x00);
-    }
 };
 
 // -- Color FX: PITCH through each deck's own key control (Pioneered) ---------
@@ -946,62 +810,23 @@ DDJ1000Custom.colorFxSet = function(slot) {
 DDJ1000Custom.colorUses[2] = [2, 3];
 
 
-// -- Headphones: MASTER CUE and the MIXING knob (Pioneered) ------------------
-// MASTER CUE on: the MIXING knob blends cue (left) and master (right) in the
-// headphones. MASTER CUE off: no master in the headphones at any knob position.
-// Mixxx keeps the button's light in step; it starts off.
-DDJ1000Custom.masterCue = false;
-DDJ1000Custom.headMixKnob = 0; // -1 cue only .. +1 master only
-
-DDJ1000Custom.headApply = function() {
-    // The DDJ does the MIXING knob itself, in hardware, between this cue signal and
-    // its own master. MASTER CUE adds the master to the cue side, as on a Pioneer.
-    engine.setValue("[Master]", "headMix", DDJ1000Custom.masterCue ? 0 : -1);
-    midi.sendShortMsg(0x96, 0x63, DDJ1000Custom.masterCue ? 0x7F : 0x00);
-};
-
-DDJ1000Custom.headMixMsb = function(channel, control, value) {
-    DDJ1000Custom.headMixMsbValue = value;
-};
-
-DDJ1000Custom.headMixLsb = function(channel, control, value) {
-    if (DDJ1000Custom.headMixMsbValue === undefined) {
-        return;
-    }
-    DDJ1000Custom.headMixKnob = ((DDJ1000Custom.headMixMsbValue << 7) | value) / 16383 * 2 - 1;
-    DDJ1000Custom.headApply();
-};
-
-DDJ1000Custom.masterCueButton = function(channel, control, value) {
-    if (!value) {
-        return;
-    }
-    DDJ1000Custom.masterCue = !DDJ1000Custom.masterCue;
-    console.warn("Pioneered MASTER CUE: " + (DDJ1000Custom.masterCue ? "on" : "off"));
-    DDJ1000Custom.headApply();
-};
-
-engine.beginTimer(4500, DDJ1000Custom.headApply, true);
-
-
-
-
-// -- MASTER LEVEL (Pioneered) -------------------------------------------------
-// The DDJ sets its own output level in hardware, after its headphone section
-// takes the master. Mixxx no longer turns its master down as well, which made
-// the master in the headphones depend on MASTER LEVEL. Mixxx's master is 0 dB.
+// -- Headphones and MASTER LEVEL: the DDJ does both in hardware (Pioneered) --
+// The DDJ mixes the headphones itself (the MIXING knob, MASTER CUE and its
+// light) and sets its own output level after that. So Mixxx sends only the
+// cued channels (headMix fully to cue), ignores MASTER LEVEL, MIXING and
+// MASTER CUE, and keeps its master at a fixed -3 dB of headroom. Before this,
+// MASTER LEVEL turned Mixxx's master down too, so the master in the headphones
+// depended on it.
 DDJ1000Custom.masterLevelIgnore = function() {};
-engine.beginTimer(4500, function() {
-    engine.setValue("[Master]", "gain", 0.708); // -3 dB of headroom
-}, true);
+DDJ1000Custom.headMixMsb = function() {};
+DDJ1000Custom.headMixLsb = function() {};
+DDJ1000Custom.masterCueButton = function() {};
 
-// -- Headphones handed to the DDJ (Pioneered) --------------------------------
-// The DDJ mixes the headphones itself, in hardware: the MIXING knob, MASTER CUE
-// and its light. Mixxx sends only the cued channels and does nothing else.
 DDJ1000Custom.headApply = function() {
     engine.setValue("[Master]", "headMix", -1);
+    engine.setValue("[Master]", "gain", 0.708); // -3 dB of headroom
 };
-DDJ1000Custom.masterCueButton = function() {};
+engine.beginTimer(4500, DDJ1000Custom.headApply, true);
 
 // -- SYNC in the CDJ modes (Pioneered) ---------------------------------------
 // STANDARD: SYNC as always. CDJ-1000: no sync -- holding SYNC shows that deck's
