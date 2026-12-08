@@ -116,7 +116,8 @@ PioneerDDJ1000.sendCues = function (deck) {
         // loop.
         var loop = engine.getValue(group, "hotcue_" + cue + "_endposition") > 0;
         entries.push([Math.min(127, Math.floor(ms / 60000)),
-            Math.floor(ms / 1000) % 60, ms % 1000, loop ? 1 : 0]);
+            Math.floor(ms / 1000) % 60, ms % 1000, loop ? 1 : 0,
+            DDJ1000Custom.cueColor(group, cue)]);
     }
     var packed = JSON.stringify(entries);
     if (PioneerDDJ1000.sentCues[deck] === packed) {
@@ -127,6 +128,11 @@ PioneerDDJ1000.sendCues = function (deck) {
     for (var i = 0; i < entries.length; i++) {
         message.push(entries[i][0], entries[i][1],
             (entries[i][2] >> 7) & 0x7F, entries[i][2] & 0x7F, entries[i][3]);
+    }
+    // Pioneered: one colour byte per cue after the entries, in the DDJ's
+    // palette numbers. A bridge that predates this ignores the extra bytes.
+    for (var c = 0; c < entries.length; c++) {
+        message.push(entries[c][4]);
     }
     message.push(0xF7);
     midi.sendSysexMsg(message, message.length);
@@ -450,7 +456,7 @@ PioneerDDJ1000.updateLoopLamps = function () {
 PioneerDDJ1000.armSoftTakeover = function () {
     PioneerDDJ1000.decks.forEach(function (deck) {
         var group = "[Channel" + deck + "]";
-        engine.softTakeover(group, "rate", true);
+        engine.softTakeover(group, "rate", false); // Pioneered: the faders catch in DDJ1000Custom.tempoMove
         engine.softTakeover(group, "pregain", true);
 
         var eq = "[EqualizerRack1_" + group + "_Effect1]";
@@ -815,7 +821,8 @@ PioneerDDJ1000.syncPress = function (channel, control, value, status, group) {
 PioneerDDJ1000.watchPreferencesButton = function () {
     var connection = engine.makeConnection("[Pioneered]", "prefs_btn", function (value) {
         if (value) {
-            midi.sendSysexMsg([0xF0, 0x7D, 0x70, 0x01, 0xF7], 5);
+            // Pioneered: Preferences and the power menu go through the Time-Clamp
+            // mapping and its helper, which time the press.
         }
     });
     if (connection) {
@@ -1070,6 +1077,7 @@ PioneerDDJ1000.jogBend = function (channel, control, value, status) {
         PioneerDDJ1000.jogTicks(value)
             * PioneerDDJ1000.jogBendPerRevolution
             / PioneerDDJ1000.jogTicksPerRevolution
+            * PioneerDDJ1000.bendStrength()
     );
 };
 
@@ -1228,8 +1236,19 @@ PioneerDDJ1000.backButton = function (channel, control, value) {
     // Showing the tree is not enough: the encoder moves whatever has focus, so
     // the focus has to follow the tree in and out. 1 is the sidebar, 2 the
     // track list.
-    var showing = engine.getValue("[Sidebar]", "sidebar_visible") < 1;
-    engine.setValue("[Sidebar]", "sidebar_visible", showing ? 1 : 0);
+    // Pioneered: BACK goes back one level, the way the unit's own browser does.
+    // From the track list it returns to the tree; in the tree it closes the
+    // open folder, or moves up to the one above.
+    if (engine.getValue("[Sidebar]", "sidebar_visible") < 1) {
+        engine.setValue("[Sidebar]", "sidebar_visible", 1);
+        engine.beginTimer(100, function () {
+            engine.setValue("[Library]", "focused_widget", PioneerDDJ1000.focusSidebar);
+        }, true);
+        return;
+    }
+    engine.setValue("[Library]", "focused_widget", PioneerDDJ1000.focusSidebar);
+    engine.setValue("[Library]", "MoveLeft", 1);
+    engine.setValue("[Library]", "MoveLeft", 0);
     // Focus follows the tree in and out: the encoder moves whichever library
     // widget Qt has the keyboard on, so showing the tree without focusing it
     // leaves the encoder still scrolling the track list.
@@ -1251,7 +1270,10 @@ PioneerDDJ1000.loadPress = function (deck) {
         // Which pane has the keyboard, not whether the tree is on screen: the
         // sidebar is always on screen in this skin, so asking that instead
         // meant every press navigated and none ever loaded a track.
-        if (engine.getValue("[Library]", "focused_widget") === 1) {
+        // Pioneered: the tree is 2, not 1 (1 is the search box), so this test
+        // never matched and a press on the tree loaded instead of opening.
+        PioneerDDJ1000.focusVisiblePane();
+        if (engine.getValue("[Library]", "focused_widget") === PioneerDDJ1000.focusSidebar) {
             // Mixxx decides what this means: a branch with children opens or
             // closes, a leaf hands over to the track list. Forcing the panes
             // to swap here would stop a branch from ever opening.
@@ -1402,7 +1424,7 @@ PioneerDDJ1000.connectHotcueLed = function (deck, pad) {
         midi.sendShortMsg(
             status,
             note,
-            value ? PioneerDDJ1000.hotcuePadColor : PioneerDDJ1000.hotcuePadColorOff
+            value ? DDJ1000Custom.cueColor(group, pad) : PioneerDDJ1000.hotcuePadColorOff
         );
     });
 
@@ -1549,3 +1571,9 @@ PioneerDDJ1000.updateDeckDisplay = function (deck) {
     PioneerDDJ1000.sendNoteIfChanged(deck, d.syncState, engine.getValue(group, "sync_enabled") ? 0x7F : 0x00);
 };
 
+
+// Pioneered: the jog ring's bend strength, set on the Pioneered preferences page.
+PioneerDDJ1000.bendStrength = function () {
+    var value = engine.getValue("[Pioneered]", "jog_bend");
+    return value > 0 ? value : 1;
+};

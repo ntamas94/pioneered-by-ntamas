@@ -1,0 +1,86 @@
+#!/usr/bin/python3
+"""cpuwatch [build log] -- live CPU per core, temperature, memory and build progress.
+
+Redraws once a second; Ctrl+C to stop. With no log named, it follows the
+newest ~/build/build-*.log.
+"""
+import glob, os, re, subprocess, sys, time
+
+
+def cpu_times():
+    out = {}
+    for line in open('/proc/stat'):
+        if line.startswith('cpu'):
+            name, *fields = line.split()
+            values = [int(v) for v in fields[:8]]
+            out[name] = (values[3] + values[4], sum(values))
+    return out
+
+
+def bar(pct, width=30):
+    filled = round(pct / 100 * width)
+    return '#' * filled + '.' * (width - filled)
+
+
+def build_line(log):
+    try:
+        with open(log, 'rb') as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4000))
+            lines = f.read().decode(errors='replace').splitlines()
+    except OSError:
+        return 'no build log'
+    for line in reversed(lines):
+        if re.search(r'\[\s*\d+%\]|error|Built target mixxx', line):
+            return line.strip()[:110]
+    return lines[-1][:110] if lines else ''
+
+
+logs = sys.argv[1:] or sorted(glob.glob(os.path.expanduser('~/build/build-*.log')),
+                              key=os.path.getmtime)[-1:]
+log = logs[0] if logs else ''
+hottest = 0.0
+before = cpu_times()
+try:
+    while True:
+        time.sleep(1)
+        now = cpu_times()
+        rows = []
+        for name in sorted(now):
+            idle = now[name][0] - before[name][0]
+            total = (now[name][1] - before[name][1]) or 1
+            pct = 100.0 * (1 - idle / total)
+            rows.append('%-7s %5.1f%%  %s' % ('all' if name == 'cpu' else 'core ' + name[3:], pct, bar(pct)))
+        before = now
+        temp = int(open('/sys/class/thermal/thermal_zone0/temp').read()) / 1000
+        hottest = max(hottest, temp)
+        raw = subprocess.run(['vcgencmd', 'get_throttled'], capture_output=True,
+                             text=True).stdout.strip().split('=')[-1]
+        try:
+            code = int(raw, 16)
+            throttle = 'none' if code == 0 else ('NOW' if code & 0xF else 'earlier only')
+        except ValueError:
+            throttle = '?'
+        mem = {}
+        for line in open('/proc/meminfo'):
+            key = line.split(':')[0]
+            if key in ('MemAvailable', 'SwapTotal', 'SwapFree'):
+                mem[key] = int(line.split()[1])
+        busiest = []
+        for line in subprocess.run(['ps', '-eo', 'pcpu=,comm=', '--sort=-pcpu'],
+                                   capture_output=True, text=True).stdout.splitlines()[:4]:
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                busiest.append('%s %s%%' % (parts[1].strip(), parts[0]))
+        print('\033[H\033[J', end='')
+        print(time.strftime('%H:%M:%S'), '  cpuwatch -- Ctrl+C to stop\n')
+        print('\n'.join(rows))
+        print('\ntemp     %.1f C  (hottest %.1f)   throttling: %s' % (temp, hottest, throttle))
+        print('memory   %.1f GB free, swap used %.0f MB'
+              % (mem.get('MemAvailable', 0) / 1048576,
+                 (mem.get('SwapTotal', 0) - mem.get('SwapFree', 0)) / 1024))
+        print('busiest  ' + ', '.join(busiest))
+        if log:
+            print('build    ' + build_line(log))
+except KeyboardInterrupt:
+    print()

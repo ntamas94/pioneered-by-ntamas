@@ -114,6 +114,13 @@ AUDIO_WAIT = 90.0
 # answer earlier in this USB session and will not ask again -- its screens are
 # already unlocked and only waiting to be drawn on.
 ASSUME_UNLOCKED = 8.0
+# Pioneered: how long the audio must already have been running before the
+# challenge is answered.
+STREAM_SETTLE = 6.0
+# Pioneered: CDJ-1000 mode. Decks whose BPM the mapping has marked hidden (CC
+# 0x70-0x73 on channel 16, one per deck) get this pattern instead of the BPM.
+BPM_BLANK = {21: 0, 22: 0, 38: 0, 39: 0}
+BPM_HIDDEN = {}
 # How long after the acceptance rekordbox waits before its first HID report.
 HID_QUIET = 1.38
 RECONNECT_CHECK = 0.3       # how often to notice the controller re-enumerating
@@ -506,8 +513,20 @@ class DeckScreen:
         # this pair reads 03 and non-zero together; where it stands still they
         # read 01 and 00 for the whole recording.
         b[59] = 0x16 if (self.loaded and self.ready) else 0x00
-        b[60] = self.key_code                  # musical key, constant per track
+        # Musical key, constant per track. Bit 7 has the unit write it in Camelot
+        # (alphanumeric) notation rather than classic -- found by probing.
+        b[60] = (self.key_code | 0x80) if self.key_code else 0
         b[61] = 0x0D
+        # The unit's deck codes (SCREEN_DECKS) aren't 1-4; the flags are per deck 1-4.
+        if BPM_HIDDEN.get(SCREEN_DECKS.index(deck) + 1 if deck in SCREEN_DECKS else deck):
+            for offset, value in BPM_BLANK.items():
+                b[offset] = value
+        probe = key_probe()
+        if probe:
+            b[60] = (b[60] + probe.get("add60", 0)) & 0xFF
+            b[61] ^= probe.get("xor61", 0) & 0xFF
+            for offset, value in (probe.get("set") or {}).items():
+                b[int(offset)] = int(value) & 0xFF
         return bytes(b)
 
 
@@ -552,7 +571,62 @@ POST_AUTH_FILE = "/usr/local/share/ddj1000-post-auth-midi.txt"
 CUE_EMPTY_SLOT = bytes((0x9E, 0x2F, 0x27, 0x01, 0x00))
 
 
-def track_record(key, cues):
+def key_probe():
+    """Test hook for the key on the jog screens: /dev/shm/djbox-keyprobe.json
+    can shift the key byte and flip bits of the byte after it, so the codes
+    the unit understands can be found by eye. No file, no effect. Research
+    only: it does nothing unless the bridge runs with DJBOX_KEY_PROBE=1."""
+    import json
+    import os
+    if not KEY_PROBE_ON:
+        return None
+    try:
+        stamp = os.stat(KEY_PROBE).st_mtime
+    except OSError:
+        return None
+    if key_probe.cache[0] != stamp:
+        try:
+            key_probe.cache = (stamp, json.load(open(KEY_PROBE)))
+        except (OSError, ValueError):
+            key_probe.cache = (stamp, None)
+    return key_probe.cache[1]
+
+
+KEY_PROBE = "/dev/shm/djbox-keyprobe.json"
+KEY_PROBE_ON = os.environ.get("DJBOX_KEY_PROBE") == "1"
+PANEL_REPLAY_DELAY = 10.0  # seconds after the mapping starts, before replaying the panel
+key_probe.cache = (None, None)
+
+
+def relocate(path):
+    """A library path on a stick that has since been mounted under another name.
+
+    The automounter names a stick's folder after its label and adds 1, 2 ...
+    while that name is still taken, so Mixxx's library can hold the same track
+    at /media/dj/SPARKY and at /media/dj/SPARKY2. Look for the same file on
+    whichever of those names is mounted now.
+    """
+    base = "/media/dj/"
+    if not path.startswith(base):
+        return path
+    parts = path[len(base):].split("/", 1)
+    if len(parts) < 2:
+        return path
+    stem = parts[0].rstrip("0123456789")
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return path
+    for name in names:
+        if name.rstrip("0123456789") != stem:
+            continue
+        candidate = os.path.join(base, name, parts[1])
+        if os.path.exists(candidate):
+            return candidate
+    return path
+
+
+def track_record(key, cues, colours=None):
     """The 0x30 transfer: the track id followed by its hot cues.
 
     Six bytes each -- a marker, a colour, a spare, then the position as a
@@ -561,7 +635,12 @@ def track_record(key, cues):
     the track is handed over and again once its waveform is up.
     """
     body = bytearray(key)
-    for minute, second, milli, loop in cues[:16]:
+    for index, (minute, second, milli, loop) in enumerate(cues[:16]):
+        # Pioneered: the mapping's colour for this cue, in the DDJ palette, or
+        # rekordbox's defaults (green cue, orange loop) when it sent none.
+        colour = colours[index] if colours and index < len(colours) else 0
+        if not 0 < colour < 128:
+            colour = 0x24 if loop else 0x16
         # A marker byte, a colour, then the position in the same shape as
         # every other time here: minutes, seconds, and a 16-bit millisecond
         # figure. Written as a 24-bit millisecond count instead, as this did,
@@ -570,7 +649,7 @@ def track_record(key, cues):
         # Saved loops carry their own marker and colour: a capture of
         # rekordbox writing one alongside a plain hot cue has 02/24 against
         # the loop and 01/16 against the cue.
-        body += bytes((0x02 if loop else 0x01, 0x24 if loop else 0x16,
+        body += bytes((0x02 if loop else 0x01, colour,
                        minute & 0xFF, second % 60,
                        milli & 0xFF, (milli >> 8) & 0xFF))
     return bytes(body) + bytes(max(0, 116 - len(body)))
@@ -982,6 +1061,23 @@ class Bridge:
                 pass
 
     def to_ddj(self, data):
+        # Pioneered: Mixxx-to-bridge messages on channel 16, never for the unit.
+        # CC 0x7E is the freeze-watchdog heartbeat (value 1 = Mixxx's screen has
+        # stopped updating); CC 0x70-0x73 mark decks 1-4 BPM hidden (CDJ-1000).
+        data = bytes(data)
+        if len(data) == 3 and data[0] == 0xBF and (data[1] == 0x7E or 0x70 <= data[1] <= 0x73):
+            if data[1] == 0x7E:
+                self.hb_at = time.monotonic()
+                self.hb_reported = False
+                self.screen_frozen = data[2] > 0
+                if not self.screen_frozen:
+                    self.frozen_reported = False
+            else:
+                deck_n, hidden = data[1] - 0x6F, data[2] > 0
+                if BPM_HIDDEN.get(deck_n) != hidden:
+                    syslog.syslog("deck %d BPM %s" % (deck_n, "hidden" if hidden else "shown"))
+                BPM_HIDDEN[deck_n] = hidden
+            return
         """One write plus a drain per message, so each lands in its own transfer."""
         data = bytes(data)
         if DEBUG and len(data) > 3:
@@ -1015,8 +1111,46 @@ class Bridge:
         """True once the controller has re-enumerated under us."""
         return card_by_name("DDJ") != self.card or ddj_hidraw() != self.hid_node
 
+    def pioneered_watch(self, now):
+        """Pioneered: the freeze watchdog and the SHIFT+SHIFT restart. Both run in
+        the bridge, which keeps going when Mixxx freezes."""
+        import subprocess
+        hb = getattr(self, 'hb_at', None)
+        if hb and now - hb > 15 and not getattr(self, 'hb_reported', False):
+            up = subprocess.run(['sh', '-c', 'ps -o etimes= -C mixxx | head -n 1'],
+                                capture_output=True, text=True).stdout.strip()
+            if up.isdigit() and int(up) > 60:
+                self.hb_reported = True
+                syslog.syslog("Mixxx stopped answering for 15 s - saving a snapshot")
+                subprocess.Popen(['/usr/local/bin/djbox-snapshot', 'Mixxx stopped answering'],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if getattr(self, 'screen_frozen', False) and not getattr(self, 'frozen_reported', False):
+            self.frozen_reported = True
+            syslog.syslog("Mixxx reports its screen frozen - saving a snapshot")
+            subprocess.Popen(['/usr/local/bin/djbox-snapshot', 'Mixxx screen frozen'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        both = getattr(self, 'shift_both_since', None)
+        if both and now - both >= 7.0 and not getattr(self, 'restarting', False):
+            self.restarting = True
+            syslog.syslog("both SHIFT buttons held 7 s - snapshot, then reboot")
+            subprocess.Popen(['sh', '-c', '/usr/local/bin/djbox-snapshot "SHIFT+SHIFT restart"; systemctl reboot'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def to_mixxx(self, data):
         data = bytes(data)
+        # Pioneered: watch both SHIFT buttons (note 0x3F on the deck channels;
+        # decks 1/3 are the left one, 2/4 the right) for the 7-second restart.
+        if not hasattr(self, 'shift_down'):
+            self.shift_down = [False, False]
+        for i in range(len(data) - 2):
+            s = data[i]
+            if (s & 0xF0) in (0x80, 0x90) and (s & 0x0F) < 4 and data[i + 1] == 0x3F:
+                self.shift_down[(s & 0x0F) % 2] = (s & 0xF0) == 0x90 and data[i + 2] > 0
+        if all(self.shift_down):
+            if getattr(self, 'shift_both_since', None) is None:
+                self.shift_both_since = time.monotonic()
+        else:
+            self.shift_both_since = None
         written = 0
         while written < len(data):
             try:
@@ -1077,8 +1211,16 @@ class Bridge:
                 minute, second = msg[base], msg[base + 1]
                 milli = (msg[base + 2] << 7) | msg[base + 3]
                 cues.append((minute, second, milli, bool(msg[base + 4])))
-            if cues != screen.cues:
+            # Pioneered: an optional colour byte per cue follows the entries,
+            # in the DDJ's palette numbers. Older mappings send none.
+            colours = []
+            colour_base = 4 + count * 5
+            for i in range(len(cues)):
+                if colour_base + i < len(msg) - 1:
+                    colours.append(msg[colour_base + i])
+            if cues != screen.cues or colours != getattr(screen, "cue_colours", []):
                 screen.cues = cues
+                screen.cue_colours = colours
                 if cues:
                     syslog.syslog("jog screen %d: cues at %s (track %.1f s)"
                                   % (deck_index + 1,
@@ -1090,7 +1232,7 @@ class Bridge:
                     threading.Thread(
                         target=self.send_hid_transfer,
                         args=(SCREEN_DECKS[deck_index], 0x30,
-                              track_record(key, cues)),
+                              track_record(key, cues, colours)),
                         daemon=True).start()
             return True
         if deck_index <= 3 and (msg[2] & 0x30) == 0x30:
@@ -1258,6 +1400,8 @@ class Bridge:
 
     def load_artwork(self, deck_index, seconds):
         path = track_by_duration(seconds)
+        if path and not os.path.exists(path):
+            path = relocate(path)
         if not path or not os.path.exists(path):
             syslog.syslog("no library match for a %.3f s track" % seconds)
             return
@@ -1309,7 +1453,7 @@ class Bridge:
         screen.grid_bpm = screen.file_bpm or screen.bpm
         self.send_hid_transfer(deck, 0x2F, bytes(58), prime=False)
         self.send_hid_transfer(deck, 0x2F, grid, prime=False)
-        self.send_hid_transfer(deck, 0x30, track_record(key, screen.cues))
+        self.send_hid_transfer(deck, 0x30, track_record(key, screen.cues, getattr(screen, "cue_colours", None)))
         for _ in range(3):
             self.send_hid_transfer(deck, 0x2D, bytes(60), prime=False)
         self.to_ddj(bytes((0x9F, deck_index, 0x7F)))
@@ -1331,7 +1475,7 @@ class Bridge:
         # wearing the wrong marker. Mixxx has no memory cues, so that table
         # stays as its ten empty slots.
         if screen.cues:
-            self.send_hid_transfer(deck, 0x30, track_record(key, screen.cues))
+            self.send_hid_transfer(deck, 0x30, track_record(key, screen.cues, getattr(screen, "cue_colours", None)))
         screen.ready = True
         syslog.syslog("jog screen %d: drew %s in %.0f ms"
                       % (deck_index + 1, os.path.basename(path),
@@ -1360,7 +1504,7 @@ class Bridge:
         cache_art = os.path.join(ART_CACHE, tag + ".art")
         cache_wave = os.path.join(ART_CACHE, tag + ".wave")
 
-        if not (os.path.exists(cache_art) or os.path.exists(cache_wave)):
+        if not (os.path.exists(cache_art) and os.path.exists(cache_wave)):
             try:
                 os.makedirs(ART_CACHE, exist_ok=True)
             except OSError:
@@ -1755,6 +1899,16 @@ class Bridge:
             return
         self.probe_at = now
 
+        # Pioneered: answer after a wait. This note comes as the mapping starts,
+        # while Mixxx is still building its screens, and a replay landing then
+        # crashed Mixxx on every restart that left the bridge running. The wait
+        # runs on its own thread, so nothing else in the bridge stalls.
+        import threading
+        threading.Thread(target=self.replay_panel_later, daemon=True).start()
+
+    def replay_panel_later(self):
+        """Hand Mixxx the panel's positions once it has finished starting."""
+        time.sleep(PANEL_REPLAY_DELAY)
         # Ask again first, in case this is a session where the unit still has
         # something to say, then hand over what it said last time. Sorting puts
         # each 14-bit control's high byte before its low one, which is the
@@ -1797,8 +1951,34 @@ class Bridge:
             # streaming" and "rekordbox verified" together to decide what to
             # put on the screens, and answering while nothing is streaming is
             # what leaves them on NO AUDIO DRIVER with the handshake done.
-            waited = time.monotonic() - self.started
+            now = time.monotonic()
+            # Pioneered: time the wait from this round of challenges, not from
+            # when the bridge started. A unit that asks again later (after a
+            # standby, a USB blip, a Mixxx restart) was otherwise answered at
+            # once, even with no audio running -- which leaves the screens on
+            # NO AUDIO DRIVER for the rest of the USB session.
+            if now - getattr(self, 'challenge_last', -1e9) > 30.0:
+                self.challenge_since = now
+                self.gave_up = False
+                self.deferred_at = -10.0
+                syslog.syslog("challenge from the unit")
+            self.challenge_last = now
+            waited = now - self.challenge_since
             self.challenges += 1
+            # Pioneered: and not in the same moment the audio starts either. The
+            # unit wants the stream running a few seconds before it counts a
+            # driver as present (rekordbox had been streaming for about nine);
+            # answering in the same second as Mixxx opened its audio left the
+            # screens on NO AUDIO DRIVER.
+            if audio_streaming():
+                if getattr(self, 'stream_since', None) is None:
+                    self.stream_since = now
+                if now - self.stream_since < STREAM_SETTLE and waited < AUDIO_WAIT:
+                    syslog.syslog("challenge held: audio running %.0f s, letting it settle"
+                                  % (now - self.stream_since))
+                    return True
+            else:
+                self.stream_since = None
             if not audio_streaming():
                 if waited < AUDIO_WAIT:
                     if waited - self.deferred_at > 3.0:
@@ -1826,8 +2006,9 @@ class Bridge:
                 self.sysex(capabilities_msg(spread_bytes(auth_response(seed_e))))
             return True
         if cmd == 0x15 and sub == 0x02:
+            syslog.syslog("authenticated -- jog displays unlocked" if not self.authenticated
+                          else "authenticated again -- jog displays unlocked")
             if not self.authenticated:
-                syslog.syslog("authenticated -- jog displays unlocked")
                 threading.Thread(target=self.prebuild_cache, daemon=True).start()
                 self.hid_ready_at = time.monotonic() + HID_QUIET
                 self.authenticated = True
@@ -1862,6 +2043,7 @@ class Bridge:
         self.started = time.monotonic()
         while True:
             now = time.monotonic()
+            self.pioneered_watch(now)
             if now - last_ka >= KEEPALIVE_INTERVAL:
                 self.sysex(KEEPALIVE)
                 last_ka = now

@@ -1,0 +1,16 @@
+#!/bin/sh
+# mixxx-restart         quit Mixxx properly (it saves its settings); the session starts it again
+# mixxx-restart --hard  stop it at once without saving, after its settings file was edited directly
+if [ "$1" = "--hard" ]; then
+    pkill -KILL -x mixxx
+    exit 0
+fi
+DISPLAY=:0 xdotool search --onlyvisible --class mixxx windowactivate --sync key --clearmodifiers ctrl+q 2>/dev/null
+# Pioneered: always let go of the keys -- a lost key-up left Ctrl+Q held down and
+# auto-repeating, quitting every Mixxx that started after it.
+DISPLAY=:0 xdotool keyup Control_L Control_R q 2>/dev/null
+for i in $(seq 60); do
+    pgrep -x mixxx > /dev/null || { echo "Mixxx closed - starting again"; exit 0; }
+    sleep 1
+done
+echo "Mixxx did not close (a dialog may be open on screen) - left as it is"

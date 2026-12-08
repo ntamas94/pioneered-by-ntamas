@@ -1,0 +1,58 @@
+#!/usr/bin/python3
+"""wavesync                show the waveform sync modes, the current setting and the screen's refresh rate
+wavesync MODE [FPS]     set Mixxx's waveform sync mode (and frame rate), then restart Mixxx
+
+MODE is a name from the list 'wavesync' prints, e.g.  wavesync pll 60
+"""
+import os, re, subprocess, sys
+
+SRC = os.path.expanduser('~/build/mixxx-2.5.6/src/waveform/vsyncthread.h')
+CFG = os.path.expanduser('~/.mixxx/mixxx.cfg')
+
+found = re.search(r'enum\s+VSyncMode\s*\{(.*?)\}', open(SRC).read(), re.S)
+modes, value = {}, -1
+for item in re.sub(r'//[^\n]*', '', found.group(1)).split(','):
+    name, _, number = item.strip().partition('=')
+    name = name.strip()
+    if not name:
+        continue
+    value = int(number.strip(), 0) if number.strip() else value + 1
+    if 'COUNT' not in name:
+        modes[name.lower().replace('st_', '')] = value
+
+sections, cur = {}, None
+for line in open(CFG, encoding='utf-8', errors='replace').read().splitlines():
+    s = line.strip()
+    if s.startswith('[') and s.endswith(']'):
+        cur = sections.setdefault(s, {})
+    elif s and cur is not None:
+        k, _, v = s.partition(' ')
+        cur[k] = v
+wave = sections.setdefault('[Waveform]', {})
+
+if len(sys.argv) < 2:
+    now = wave.get('VSync', '0')
+    for name, number in modes.items():
+        print('  %-28s %s%s' % (name, number, '   <- current' if str(number) == now else ''))
+    print('frame rate:', wave.get('FrameRate', '(Mixxx default)'))
+    out = subprocess.run(['xrandr', '--current'], capture_output=True, text=True,
+                         env=dict(os.environ, DISPLAY=':0')).stdout
+    rates = [l.strip() for l in out.splitlines() if '*' in l]
+    print('screen:', rates[0] if rates else '(no display running)')
+    sys.exit(0)
+
+mode = sys.argv[1].lower().replace('st_', '')
+if mode not in modes:
+    sys.exit('unknown mode %r - run wavesync on its own for the list' % sys.argv[1])
+assert '[Config]' in sections, 'mixxx.cfg looks empty or damaged - not touching it'
+wave['VSync'] = str(modes[mode])
+if len(sys.argv) > 2:
+    wave['FrameRate'] = str(int(sys.argv[2]))
+subprocess.run(['pkill', '-KILL', '-x', 'mixxx'])  # stop it before it can save over the change
+with open(CFG, 'w', encoding='utf-8') as fh:
+    fh.write(''.join('%s\n%s\n\n' % (s, '\n'.join('%s %s' % kv for kv in i.items()))
+                     for s, i in sections.items()))
+    fh.flush()
+    os.fsync(fh.fileno())
+print('sync mode %s (%d)%s - Mixxx is restarting' % (
+    mode, modes[mode], ', %s fps' % wave['FrameRate'] if len(sys.argv) > 2 else ''))

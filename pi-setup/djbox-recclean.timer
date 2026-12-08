@@ -1,0 +1,10 @@
+[Unit]
+Description=Pi DJ box: check for short recordings every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

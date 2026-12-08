@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""rec-clean: delete finished Mixxx recordings shorter than 30 seconds.
+rec-clean            delete them (the timer runs this every minute)
+rec-clean --dry-run  only list what would go"""
+import glob, os, struct, sys, syslog, time
+
+DIR = '/home/dj/Music/Mixxx/Recordings'
+MIN_SECONDS = 30
+SETTLE = 60   # untouched this long = Mixxx has finished the file
+dry = '--dry-run' in sys.argv
+talk = dry or sys.stdout.isatty()
+syslog.openlog('rec-clean')
+
+def say(msg):
+    if talk:
+        print(msg)
+    if not dry:
+        syslog.syslog(msg)
+
+def held_open():
+    held = set()
+    for fd in glob.glob('/proc/[0-9]*/fd/*'):
+        try:
+            held.add(os.readlink(fd))
+        except OSError:
+            pass
+    return held
+
+def length(path, size):
+    with open(path, 'rb') as fh:
+        h = fh.read(32)
+    if len(h) < 32 or h[:4] != b'RIFF':
+        return 0.0 if size < 4096 else None
+    rate = struct.unpack('<I', h[28:32])[0]
+    return max(0.0, (size - 44) / rate) if rate else None
+
+held = held_open()
+now = time.time()
+kept = 0
+for wav in sorted(glob.glob(os.path.join(DIR, '*.wav'))):
+    try:
+        st = os.stat(wav)
+    except FileNotFoundError:
+        continue
+    if now - st.st_mtime < SETTLE or wav in held:
+        kept += 1
+        continue
+    secs = length(wav, st.st_size)
+    if secs is None or secs >= MIN_SECONDS:
+        kept += 1
+        continue
+    name = os.path.basename(wav)
+    if dry:
+        say('would remove %s (%.1f s)' % (name, secs))
+        continue
+    for p in (wav, wav[:-4] + '.cue'):
+        try:
+            os.remove(p)
+        except FileNotFoundError:
+            pass
+    say('removed %s (%.1f s)' % (name, secs))
+if talk:
+    print('keeps %d recording(s)' % kept)

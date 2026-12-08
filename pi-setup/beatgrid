@@ -1,0 +1,12 @@
+#!/bin/sh
+# beatgrid               show the current settings
+# beatgrid KEY VALUE     change one, e.g.  beatgrid width 6
+f="$HOME/.mixxx/pioneered-beatgrid.ini"
+if [ $# -eq 2 ]; then
+    if grep -q "^$1=" "$f"; then
+        sed -i "s|^$1=.*|$1=$2|" "$f"
+    else
+        echo "$1=$2" >> "$f"
+    fi
+fi
+grep -v '^;' "$f"

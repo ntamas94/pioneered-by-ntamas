@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""rec-send: copy, move or delete a Mixxx recording (used by the tap menu in Recordings).
+  rec-send sticks              list USB sticks: mountpoint<TAB>name<TAB>free MB
+  rec-send copy FILE STICK     copy FILE and its .cue into STICK/Recordings
+  rec-send move FILE STICK     copy, check, then delete the originals
+  rec-send delete FILE         delete FILE and its .cue
+  rec-send rename FILE NAME    rename FILE (and its .cue) to NAME.wav
+The last line printed is the message to show: 'OK ...' or 'ERROR ...'."""
+import glob, os, shutil, sys, time
+
+STICK_FS = {'vfat', 'exfat', 'ntfs', 'ntfs3', 'fuseblk'}
+
+def sticks():
+    found = {}
+    with open('/proc/mounts') as fh:
+        for line in fh:
+            dev, mnt, fs, opts = line.split()[:4]
+            mnt = mnt.replace('\\040', ' ')
+            if mnt.startswith('/media/') and fs in STICK_FS and 'ro' not in opts.split(','):
+                found[mnt] = fs
+    return found
+
+def done(msg, ok=True):
+    print(('OK ' if ok else 'ERROR ') + msg)
+    sys.exit(0 if ok else 1)
+
+def busy(path):
+    if time.time() - os.path.getmtime(path) < 15:
+        return True
+    real = os.path.realpath(path)
+    for fd in glob.glob('/proc/[0-9]*/fd/*'):
+        try:
+            if os.readlink(fd) == real:
+                return True
+        except OSError:
+            pass
+    return False
+
+def companions(path):
+    cue = os.path.splitext(path)[0] + '.cue'
+    return [path] + ([cue] if os.path.exists(cue) else [])
+
+def copy_to(path, stick):
+    found = sticks()
+    label = os.path.basename(stick)
+    if stick not in found:
+        done('USB stick %s is not plugged in' % label, False)
+    files = companions(path)
+    if found[stick] == 'vfat' and os.path.getsize(path) >= 4 * 1024 ** 3:
+        done('%s is too big for %s (FAT32, 4 GB limit)' % (os.path.basename(path), label), False)
+    need = sum(os.path.getsize(f) for f in files) + 1_000_000
+    if shutil.disk_usage(stick).free < need:
+        done('not enough space on %s' % label, False)
+    dest_dir = os.path.join(stick, 'Recordings')
+    os.makedirs(dest_dir, exist_ok=True)
+    for f in files:
+        dest = os.path.join(dest_dir, os.path.basename(f))
+        if os.path.exists(dest) and os.path.getsize(dest) == os.path.getsize(f):
+            continue
+        tmp = dest + '.part'
+        with open(f, 'rb') as src, open(tmp, 'wb') as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+            dst.flush()
+            os.fsync(dst.fileno())
+        if os.path.getsize(tmp) != os.path.getsize(f):
+            os.remove(tmp)
+            done('copy to %s failed (size mismatch)' % label, False)
+        os.replace(tmp, dest)
+    os.sync()
+    return files
+
+BAD_CHARS = set('/\\:*?"<>|')
+
+def rename(path, new):
+    new = new.strip()
+    if new.lower().endswith('.wav'):
+        new = new[:-4].rstrip()
+    if not new or new in ('.', '..') or any(c in BAD_CHARS or ord(c) < 32 for c in new):
+        done('that name has a character a USB stick cannot take', False)
+    if len(new) > 120:
+        done('that name is too long', False)
+    folder = os.path.dirname(path)
+    old = os.path.splitext(os.path.basename(path))[0]
+    dest = os.path.join(folder, new + '.wav')
+    if os.path.exists(dest) and os.path.realpath(dest) != os.path.realpath(path):
+        done('%s.wav already exists' % new, False)
+    cue = os.path.join(folder, old + '.cue')
+    os.rename(path, dest)
+    if os.path.exists(cue):
+        with open(cue, encoding='utf-8', errors='surrogateescape') as fh:
+            text = fh.read().replace(old + '.wav', new + '.wav')
+        new_cue = os.path.join(folder, new + '.cue')
+        with open(new_cue, 'w', encoding='utf-8', errors='surrogateescape') as fh:
+            fh.write(text)
+        if os.path.realpath(new_cue) != os.path.realpath(cue):
+            os.remove(cue)
+    done('renamed to %s' % new)
+
+def main(argv):
+    if argv[:1] == ['sticks']:
+        for mnt in sorted(sticks()):
+            print('%s\t%s\t%d' % (mnt, os.path.basename(mnt), shutil.disk_usage(mnt).free // 1_000_000))
+        return
+    if len(argv) < 2 or argv[0] not in ('copy', 'move', 'delete', 'rename'):
+        print(__doc__)
+        sys.exit(2)
+    action, path = argv[0], os.path.abspath(argv[1])
+    name = os.path.basename(path)
+    if not os.path.isfile(path):
+        done('%s is no longer there' % name, False)
+    if busy(path):
+        done('%s is still being recorded' % name, False)
+    if action == 'rename':
+        if len(argv) < 3:
+            done('no new name given', False)
+        rename(path, argv[2])
+    if action == 'delete':
+        for f in companions(path):
+            os.remove(f)
+        done('deleted %s' % name)
+    if len(argv) < 3:
+        done('no USB stick chosen', False)
+    stick = argv[2].rstrip('/')
+    files = copy_to(path, stick)
+    label = os.path.basename(stick)
+    if action == 'move':
+        for f in files:
+            os.remove(f)
+        done('moved %s to %s' % (name, label))
+    done('copied %s to %s' % (name, label))
+
+try:
+    main(sys.argv[1:])
+except OSError as e:
+    done(str(e), False)

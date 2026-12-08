@@ -1,0 +1,73 @@
+#!/usr/bin/python3
+"""libfont              show the track list font and row height
+libfont SIZE [ROW]   set the font size (points) and row height (pixels),
+                     then restart Mixxx so it takes effect
+
+Mixxx only writes its settings file when it quits cleanly, so the size is
+written straight into the file and Mixxx is force-restarted without a
+chance to save over it.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+CFG = os.path.expanduser('~/.mixxx/mixxx.cfg')
+
+sections, cur = {}, None
+for line in open(CFG, encoding='utf-8', errors='replace').read().splitlines():
+    s = line.strip()
+    if s.startswith('[') and s.endswith(']'):
+        cur = sections.setdefault(s, {})
+    elif s and cur is not None:
+        key, _, value = s.partition(' ')
+        cur[key] = value
+assert '[Config]' in sections, 'mixxx.cfg looks empty or damaged -- not touching it'
+lib = sections.setdefault('[Library]', {})
+font, row = lib.get('Font', ''), lib.get('RowHeight', '')
+
+if len(sys.argv) < 2:
+    print('Font:      ', font or '(Mixxx default)')
+    print('RowHeight: ', row or '(Mixxx default, 20)')
+    sys.exit(0)
+
+size = int(sys.argv[1])
+assert 6 <= size <= 96, 'size should be between 6 and 96'
+fields = font.split(',') if font else []
+old_size = 10.0
+if len(fields) >= 9:
+    # keep the family and style already chosen; only the size changes
+    try:
+        points, pixels = float(fields[1]), float(fields[2])
+        old_size = points if points > 0 else (pixels * 0.75 if pixels > 0 else 10.0)
+    except ValueError:
+        pass
+    fields[1], fields[2] = str(size), '-1'
+else:
+    family = subprocess.run(['fc-match', '-f', '%{family[0]}', 'sans-serif'],
+                            capture_output=True, text=True).stdout.strip() or 'DejaVu Sans'
+    binary = shutil.which('mixxx') or '/usr/local/bin/mixxx'
+    qt6 = 'libQt6' in subprocess.run(['ldd', binary], capture_output=True, text=True).stdout
+    tail = ['400'] + ['0'] * 10 + ['1'] if qt6 else ['50'] + ['0'] * 5
+    fields = [family, str(size), '-1', '5'] + tail
+
+if len(sys.argv) > 2:
+    new_row = int(sys.argv[2])
+else:
+    # what Mixxx itself does when the font changes: keep the row/text ratio
+    new_row = round((int(row) if row.isdigit() else 20) * size / old_size)
+
+lib['Font'] = ','.join(fields)
+lib['RowHeight'] = str(new_row)
+out = ''.join('%s\n%s\n\n' % (sec, '\n'.join('%s %s' % kv for kv in items.items()))
+              for sec, items in sections.items())
+with open(CFG, 'w', encoding='utf-8') as fh:
+    fh.write(out)
+    fh.flush()
+    os.fsync(fh.fileno())
+print('Font:      ', lib['Font'])
+print('RowHeight: ', lib['RowHeight'])
+print('restarting Mixxx...')
+subprocess.run(['pkill', '-KILL', '-x', 'mixxx'])
+time.sleep(2)

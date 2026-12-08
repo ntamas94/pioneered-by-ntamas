@@ -1,0 +1,11 @@
+#!/bin/sh
+# jogprobe -- try the key byte, its flags and every unused byte of the jog-screen record; watch jog 1
+f=/dev/shm/djbox-keyprobe.json
+n=0
+step() { n=$((n+1)); echo "$1" > "$f"; printf 'step %3d: %s\n' "$n" "$2"; sleep 2; }
+for a in 24 48 64 128; do step "{\"add60\": $a}" "key number +$a"; done
+for x in 1 2 4 8 16 32 64 128; do step "{\"xor61\": $x}" "byte 61 flag $x"; done
+for byte in 19 20 34 35 36 37 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54; do
+    for v in 1 3 16 128; do step "{\"set\": {\"$byte\": $v}}" "byte $byte = $v"; done
+done
+rm -f "$f"; echo "done - back to normal"

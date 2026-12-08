@@ -1,0 +1,20 @@
+#!/bin/sh
+# jogfeel                       show the jog nudge feel for each side
+# jogfeel left|right|both VALUE set it, live: 1 = one beat per full turn,
+#                               0.5 heaviest .. 2 lightest (left = decks 1/3)
+state="$HOME/.mixxx/pioneered-jogfeel"
+[ -f "$state" ] || printf 'left=1\nright=1\n' > "$state"
+if [ $# -eq 0 ]; then echo "jog feel (1 = one beat per turn):"; cat "$state"; exit 0; fi
+side=$1; value=$2
+case "$side" in left|right|both) ;; *) echo "usage: jogfeel left|right|both VALUE (0.5 to 2)"; exit 1 ;; esac
+cc=$(awk -v v="$value" 'BEGIN { if (v + 0 < 0.5 || v + 0 > 2) exit 1; printf "%02X", int((log(v) / log(2) + 1) / 2 * 127 + 0.5) }') \
+    || { echo "VALUE must be between 0.5 and 2"; exit 1; }
+port=$(aseqdump -l | awk '/VirMIDI 5-0/ {print $1; exit}')
+[ -n "$port" ] || { echo "Mixxx's helper port not found - is Mixxx running?"; exit 1; }
+for s in left right; do
+    [ "$side" = both ] || [ "$side" = "$s" ] || continue
+    [ "$s" = left ] && num=30 || num=31
+    aseqsend -p "$port" B0 "$num" "$cc"
+    sed -i "s/^$s=.*/$s=$value/" "$state"
+done
+echo "jog feel now:"; cat "$state"

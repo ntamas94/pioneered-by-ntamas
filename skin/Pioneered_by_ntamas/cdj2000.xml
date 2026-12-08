@@ -1,0 +1,312 @@
+<!DOCTYPE template>
+<!-- Pioneered: one CDJ-2000NXS-style screen. channel = deck, side = l or r -->
+<Template>
+  <WidgetGroup>
+    <ObjectName>NXS_Screen</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Connection><ConfigKey>[Pioneered],side_<Variable name="side" /></ConfigKey><Transform><IsEqual><Variable name="channel" /></IsEqual></Transform><BindProperty>visible</BindProperty></Connection>
+    <Children>
+<WidgetGroup><ObjectName>NXS_TitleBar</ObjectName><Layout>horizontal</Layout><Size>0me,46f</Size><Children><Label><ObjectName>NXS_Note</ObjectName><Text>♪</Text></Label><TrackProperty>
+            <ObjectName>NXS_Title</ObjectName>
+            <TooltipId>track_title</TooltipId>
+            <Property>title</Property>
+            <Channel><Variable name="channel" /></Channel>
+            <Elide>scroll</Elide>
+          <Size>0me,0me</Size></TrackProperty><Key>
+                    <ObjectName>NXS_Key</ObjectName>
+                    <TooltipId>visual_key</TooltipId>
+                    <Connection>
+                      <ConfigKey>[Channel<Variable name="channel" />],visual_key</ConfigKey>
+                    </Connection>
+                  <Size>140f,0me</Size></Key></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_InfoRow</ObjectName><Layout>horizontal</Layout><Size>0me,170f</Size><Children><Label><ObjectName>NXS_Caption</ObjectName><Text>LOOP</Text></Label><Number>
+                    <ObjectName>NXS_Loop</ObjectName>
+                    <NumberOfDigits>0</NumberOfDigits>
+                    <Connection>
+                      <ConfigKey>[Channel<Variable name="channel" />],beatloop_size</ConfigKey>
+                    </Connection>
+                  </Number><Label><ObjectName>NXS_Caption</ObjectName><Text>BEAT JUMP</Text></Label><Number>
+                    <ObjectName>NXS_Jump</ObjectName>
+                    <NumberOfDigits>0</NumberOfDigits>
+                    <Connection>
+                      <ConfigKey>[Channel<Variable name="channel" />],beatjump_size</ConfigKey>
+                    </Connection>
+                  </Number><WidgetGroup><ObjectName>NXS_Phase</ObjectName><Layout>vertical</Layout><Size>0me,164f</Size><Children><WidgetGroup><ObjectName>NXS_PhaseRow</ObjectName><Layout>horizontal</Layout><Size>0me,80f</Size><Children><WidgetGroup><ObjectName>NXS_PhaseLead</ObjectName><Layout>horizontal</Layout><Size>120f,78f</Size><Children><Label><ObjectName>NXS_RefTag</ObjectName><Text>PLAYER</Text><Connection><ConfigKey>[Pioneered],refvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Label><Number><ObjectName>NXS_RefNum</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],refdeck_<Variable name="side" /></ConfigKey></Connection><Connection><ConfigKey>[Pioneered],refvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Number></Children></WidgetGroup><PioneeredBeatStrip><ObjectName>NXS_BeatStrip</ObjectName><Size>0me,78f</Size><DeckControl>[Pioneered],refdeck_<Variable name="side" /></DeckControl><Bars>3</Bars><Connection><ConfigKey>[Pioneered],refvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection><Ticks>bottom</Ticks><Color>#f08a24</Color></PioneeredBeatStrip><WidgetGroup><ObjectName>NXS_PhaseBpm</ObjectName><Layout>horizontal</Layout><Size>120f,78f</Size><Children><Number><ObjectName>NXS_RefBpm</ObjectName><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>[Pioneered],refbpm_<Variable name="side" /></ConfigKey></Connection><Connection><ConfigKey>[Pioneered],refvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Number><Label><ObjectName>NXS_RefBpmLabel</ObjectName><Text>BPM</Text><Connection><ConfigKey>[Pioneered],refvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Label></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_PhaseBars</ObjectName><Layout>horizontal</Layout><Size>110f,78f</Size><Children><Number><ObjectName>NXS_RefBars</ObjectName><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>[Pioneered],refbars_<Variable name="side" /></ConfigKey></Connection><Connection><ConfigKey>[Pioneered],refbarsvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Number><Label><ObjectName>NXS_RefBarsLabel</ObjectName><Text>Bars</Text><Connection><ConfigKey>[Pioneered],refbarsvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Label></Children></WidgetGroup></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_PhaseRow</ObjectName><Layout>horizontal</Layout><Size>0me,80f</Size><Children><WidgetGroup><ObjectName>NXS_PhaseLead</ObjectName><Layout>horizontal</Layout><Size>120f,78f</Size><Children><Label><ObjectName>NXS_OwnTag</ObjectName><Text>PLAYER</Text></Label><Label><ObjectName>NXS_OwnNum</ObjectName><Text><Variable name="channel" /></Text></Label></Children></WidgetGroup><PioneeredBeatStrip><ObjectName>NXS_BeatStrip</ObjectName><Size>0me,78f</Size><Channel><Variable name="channel" /></Channel><Bars>3</Bars><Ticks>top</Ticks><Color>#1e9bff</Color></PioneeredBeatStrip><WidgetGroup><ObjectName>NXS_PhaseBpm</ObjectName><Layout>horizontal</Layout><Size>120f,78f</Size><Children><Number><ObjectName>NXS_OwnBpm</ObjectName><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>[Channel<Variable name="channel" />],bpm</ConfigKey></Connection></Number><Label><ObjectName>NXS_OwnBpmLabel</ObjectName><Text>BPM</Text></Label></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_PhaseBars</ObjectName><Layout>horizontal</Layout><Size>110f,78f</Size><Children><Number><ObjectName>NXS_OwnBars</ObjectName><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>[Pioneered],bars_<Variable name="side" /></ConfigKey></Connection><Connection><ConfigKey>[Pioneered],barsvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Number><Label><ObjectName>NXS_OwnBarsLabel</ObjectName><Text>Bars</Text><Connection><ConfigKey>[Pioneered],barsvis_<Variable name="side" /></ConfigKey><BindProperty>visible</BindProperty></Connection></Label></Children></WidgetGroup></Children></WidgetGroup></Children></WidgetGroup><WidgetGroup>
+                <ObjectName>DeckMaster</ObjectName>
+                <Layout>horizontal</Layout>
+                <SizePolicy>max,max</SizePolicy>
+                <Children>
+                  <Label>
+                    <ObjectName>DeckMasterLabel</ObjectName>
+                    <Text>MASTER</Text>
+                  </Label>
+                </Children>
+                <Connection>
+                  <ConfigKey>[Channel<Variable name="channel" />],sync_master</ConfigKey>
+                  <BindProperty>visible</BindProperty>
+                </Connection>
+              </WidgetGroup></Children></WidgetGroup><Label><ObjectName>NXS_Gap</ObjectName><Size>0me,50f</Size></Label><Visual>
+        <TooltipId>waveform_display</TooltipId>
+        <ObjectName>NXS_Waveform</ObjectName>
+        <Channel><Variable name="channel" /></Channel>
+        <BgColor>#000</BgColor>
+        <BeatColor>#40ffffff</BeatColor>
+        <PlayPosColor>#fff</PlayPosColor>
+        <SignalColor>#2f7dff</SignalColor>
+        <SignalLowColor>#0f3fd8</SignalLowColor>
+        <SignalMidColor>#2f7dff</SignalMidColor>
+        <SignalHighColor>#c9e0ff</SignalHighColor>
+        <Mark>
+          <Control>cue_point</Control>
+          <Text>CUE</Text>
+          <Color>#ff6000</Color>
+          <TextColor>#ff6000</TextColor>
+          <Align>bottom</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_1_position</Control>
+          <Text>A</Text>
+          <Color>#f44040</Color>
+          <TextColor>#f44040</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_2_position</Control>
+          <Text>B</Text>
+          <Color>#0ddcf2</Color>
+          <TextColor>#0ddcf2</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_3_position</Control>
+          <Text>C</Text>
+          <Color>#a5df13</Color>
+          <TextColor>#a5df13</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_4_position</Control>
+          <Text>D</Text>
+          <Color>#9d4cfd</Color>
+          <TextColor>#9d4cfd</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_5_position</Control>
+          <Text>E</Text>
+          <Color>#3fec2b</Color>
+          <TextColor>#3fec2b</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_6_position</Control>
+          <Text>F</Text>
+          <Color>#e6681c</Color>
+          <TextColor>#e6681c</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_7_position</Control>
+          <Text>G</Text>
+          <Color>#2749c8</Color>
+          <TextColor>#2749c8</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>hotcue_8_position</Control>
+          <Text>H</Text>
+          <Color>#c7b205</Color>
+          <TextColor>#c7b205</TextColor>
+          <Align>top</Align>
+        </Mark>
+        <Mark>
+          <Control>loop_start_position</Control>
+          <Text>LOOP IN</Text>
+          <Color>#6ee128</Color>
+          <TextColor>#6ee128</TextColor>
+          <Align>bottom</Align>
+        </Mark>
+        <Mark>
+          <Control>loop_end_position</Control>
+          <Text>LOOP OUT</Text>
+          <Color>#6ee128</Color>
+          <TextColor>#6ee128</TextColor>
+          <Align>bottom</Align>
+        </Mark>
+        <MarkRange>
+          <StartControl>loop_start_position</StartControl>
+          <EndControl>loop_end_position</EndControl>
+          <EnabledControl>loop_enabled</EnabledControl>
+          <Color>#6ee128</Color>
+          <Opacity>0.8</Opacity>
+          <DisabledColor>#acacac</DisabledColor>
+          <DisabledOpacity>0.4</DisabledOpacity>
+        </MarkRange>
+      <Size>0me,0me</Size><SignalRGBLowColor>#0f3fd8</SignalRGBLowColor><SignalRGBMidColor>#2f7dff</SignalRGBMidColor><SignalRGBHighColor>#c9e0ff</SignalRGBHighColor></Visual><Label><ObjectName>NXS_Gap</ObjectName><Size>0me,50f</Size></Label><WidgetGroup><ObjectName>NXS_Strip</ObjectName><Layout>horizontal</Layout><Size>0me,100f</Size><Children><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><Label><ObjectName>NXS_Caption</ObjectName><Text>PLAYER</Text></Label><Label><ObjectName>NXS_PlayerNum</ObjectName><Text><Variable name="channel" /></Text></Label></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><Label><ObjectName>NXS_Caption</ObjectName><Text>TRACK</Text></Label><TrackProperty>
+                <ObjectName>NXS_TrackNo</ObjectName>
+                <TooltipId>track_number</TooltipId>
+                <Property>track_number</Property>
+                <Channel><Variable name="channel" /></Channel>
+              </TrackProperty></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Size>0me,0me</Size><Children><WidgetGroup>
+                <ObjectName>DeckTrackTimeTitle</ObjectName>
+                <Layout>horizontal</Layout>
+                <Children>
+                  <Label>
+                    <ObjectName>TimeLabelRemain</ObjectName>
+                    <Text>REMAIN</Text>
+                    <Connection>
+                      <ConfigKey>[Pioneered],timemode<Variable name="channel" /></ConfigKey>
+                      <Transform><IsEqual>1</IsEqual></Transform>
+                      <BindProperty>highlight</BindProperty>
+                    </Connection>
+                  </Label>
+                  <Label>
+                    <ObjectName>TimeLabelSlash</ObjectName>
+                    <Text>/</Text>
+                  </Label>
+                  <Label>
+                    <ObjectName>TimeLabelTime</ObjectName>
+                    <Text>TIME</Text>
+                    <Connection>
+                      <ConfigKey>[Pioneered],timemode<Variable name="channel" /></ConfigKey>
+                      <Transform><IsEqual>0</IsEqual></Transform>
+                      <BindProperty>highlight</BindProperty>
+                    </Connection>
+                  </Label>
+                  <Label>
+                    <ObjectName>TimeLabelFill</ObjectName>
+                    <Size>0me,0me</Size>
+                  </Label>
+                </Children>
+              <Size>0me,22f</Size></WidgetGroup><WidgetGroup><ObjectName>NXS_TimeRow</ObjectName><Layout>horizontal</Layout><Children><Number><ObjectName>NXS_TimeDigit</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_0</ConfigKey></Connection></Number><Number><ObjectName>NXS_TimeDigit</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_1</ConfigKey></Connection></Number><Label><ObjectName>NXS_TimeSep</ObjectName><Text>:</Text></Label><Number><ObjectName>NXS_TimeDigit</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_2</ConfigKey></Connection></Number><Number><ObjectName>NXS_TimeDigit</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_3</ConfigKey></Connection></Number><Label><ObjectName>NXS_TimeSepMs</ObjectName><Text>.</Text></Label><Number><ObjectName>NXS_TimeMs</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_4</ConfigKey></Connection></Number><Number><ObjectName>NXS_TimeMs</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_5</ConfigKey></Connection></Number><Number><ObjectName>NXS_TimeMs</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],t_<Variable name="side" />_6</ConfigKey></Connection></Number><Label><ObjectName>NXS_TimeFill</ObjectName><Size>0me,0me</Size></Label></Children></WidgetGroup></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><Label><ObjectName>NXS_Caption</ObjectName><Text>TEMPO</Text></Label><WidgetGroup><ObjectName>NXS_TempoRow</ObjectName><Layout>horizontal</Layout><Children><NumberRate>
+                    <ObjectName>NXS_Tempo</ObjectName>
+                    <TooltipId>rate_display</TooltipId>
+                    <Channel><Variable name="channel" /></Channel>
+                    <NumberOfDigits>2</NumberOfDigits>
+                  </NumberRate><Label><ObjectName>NXS_Caption</ObjectName><Text>%</Text></Label><Label><ObjectName>NXS_LampOn</ObjectName><Text>MT</Text><Connection><ConfigKey>[Channel<Variable name="channel" />],keylock</ConfigKey><BindProperty>visible</BindProperty></Connection></Label><Label><ObjectName>NXS_LampOff</ObjectName><Text>MT</Text><Connection><ConfigKey>[Channel<Variable name="channel" />],keylock</ConfigKey><Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection></Label><Label><ObjectName>NXS_LampOn</ObjectName><Text>SYNC</Text><Connection><ConfigKey>[Channel<Variable name="channel" />],sync_enabled</ConfigKey><BindProperty>visible</BindProperty></Connection></Label><Label><ObjectName>NXS_LampOff</ObjectName><Text>SYNC</Text><Connection><ConfigKey>[Channel<Variable name="channel" />],sync_enabled</ConfigKey><Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection></Label></Children></WidgetGroup></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><Label><ObjectName>NXS_Caption</ObjectName><Text>BPM</Text></Label><NumberBpm>
+                <ObjectName>NXS_Bpm</ObjectName>
+                <TooltipId>visual_bpm</TooltipId>
+                <Channel><Variable name="channel" /></Channel>
+                <NumberOfDigits>1</NumberOfDigits>
+                
+                <Connection>
+                  <ConfigKey>[Channel<Variable name="channel" />],visual_bpm</ConfigKey>
+                </Connection>
+              </NumberBpm></Children></WidgetGroup></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Bottom</ObjectName><Layout>horizontal</Layout><Size>0me,188f</Size><Children><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><Label>
+                    <ObjectName>DeckQuantizeLabel</ObjectName>
+                    <Text>Q</Text>
+                    <Connection>
+                      <ConfigKey>[Channel<Variable name="channel" />],quantize</ConfigKey>
+                      <BindProperty>highlight</BindProperty>
+                    </Connection>
+                  </Label></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_OverviewClip</ObjectName><Layout>vertical</Layout><Size>0me,137f</Size><Children><Overview>
+                <ObjectName>NXS_Overview</ObjectName>
+                
+                <Channel><Variable name="channel" /></Channel>
+                <BgColor>#000</BgColor>
+                <SignalColor>#2f7de6</SignalColor>
+                <SignalLowColor>#1d4fb0</SignalLowColor>
+                <SignalMidColor>#2f7de6</SignalMidColor>
+                <SignalHighColor>#9cc8ff</SignalHighColor>
+                <PlayedOverlayColor>#40ffffff</PlayedOverlayColor>
+             <Mark>
+              <Control>cue_point</Control>
+              <Text>CUE</Text>
+              <Color>#c85d21</Color>
+              <TextColor>#c85d21</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_1_position</Control>
+              <Text>A</Text>
+              <Color>#f44040</Color>
+              <TextColor>#f44040</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_2_position</Control>
+              <Text>B</Text>
+              <Color>#0ddcf2</Color>
+              <TextColor>#0ddcf2</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_3_position</Control>
+              <Text>C</Text>
+              <Color>#a5df13</Color>
+              <TextColor>#a5df13</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_4_position</Control>
+              <Text>D</Text>
+              <Color>#9d4cfd</Color>
+              <TextColor>#9d4cfd</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_5_position</Control>
+              <Text>E</Text>
+              <Color>#3fec2b</Color>
+              <TextColor>#3fec2b</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_6_position</Control>
+              <Text>F</Text>
+              <Color>#e6681c</Color>
+              <TextColor>#e6681c</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_7_position</Control>
+              <Text>G</Text>
+              <Color>#2749c8</Color>
+              <TextColor>#2749c8</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_8_position</Control>
+              <Text>H</Text>
+              <Color>#c7b205</Color>
+              <TextColor>#c7b205</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>loop_start_position</Control>
+              <Text>LOOP IN</Text>
+              <Color>#6ee128</Color>
+              <TextColor>#6ee128</TextColor>
+              <Align>bottom</Align>
+            </Mark>
+            <Mark>
+              <Control>loop_end_position</Control>
+              <Text>LOOP OUT</Text>
+              <Color>#6ee128</Color>
+              <TextColor>#6ee128</TextColor>
+              <Align>bottom</Align>
+            </Mark>
+                <Mark>
+                  <Control>loop_start_position</Control>
+                  <Color>#6ee128</Color>
+                </Mark>
+                <Mark>
+                  <Control>loop_end_position</Control>
+                  <Color>#6ee128</Color>
+                </Mark>
+                <MarkRange>
+                  <StartControl>loop_start_position</StartControl>
+                  <EndControl>loop_end_position</EndControl>
+                  <EnabledControl>loop_enabled</EnabledControl>
+                  <Color>#6ee128</Color>
+                  <Opacity>0.8</Opacity>
+                  <DisabledColor>#acacac</DisabledColor>
+                  <DisabledOpacity>0.4</DisabledOpacity>
+                </MarkRange>
+                <Connection>
+                  <ConfigKey>[Channel<Variable name="channel" />],playposition</ConfigKey>
+                </Connection>
+              <Size>0me,270f</Size></Overview></Children></WidgetGroup><WidgetGroup><ObjectName>NXS_Cell</ObjectName><Layout>vertical</Layout><Children><WidgetGroup><ObjectName>NXS_RangeRow</ObjectName><Layout>horizontal</Layout><Children><Label><ObjectName>NXS_RangePm</ObjectName><Text>±</Text></Label><Number><ObjectName>NXS_RangeNum</ObjectName><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>[Pioneered],range<Variable name="channel" /></ConfigKey></Connection></Number></Children></WidgetGroup></Children></WidgetGroup></Children></WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

@@ -176,50 +176,130 @@
             <Children>
               <Overview>
                 <ObjectName>DeckOverview</ObjectName>
+                <Connection>
+                  <ConfigKey>[Pioneered],ov_rgb</ConfigKey>
+                  <BindProperty>visible</BindProperty>
+                </Connection>
                 <Size>0me,<Variable name="ovwf"/>f</Size>
                 <Channel><Variable name="channel"/></Channel>
                 <BgColor>#000</BgColor>
                 <AxesColor>#00000000</AxesColor>
                 <SignalColor>#1d6fe0</SignalColor>
-                <!-- rekordbox's own 3Band colours, read out of rekordbox.exe rather than off
-                     a screenshot: #0055E1 low, #FFA600 mid, #FFFFFF high, and one hand-
-                     written colour for each region where two or three of the bars overlap.
-                     rekordbox draws a bar per band about the centre line and paints them
-                     largest first; Mixxx's filtered renderer paints low, mid, high in that
-                     fixed order, and since the high band is the tallest in under 3% of
-                     columns the two put the same rings in the same places. So the plain
-                     triple takes the region colours, not the band colours: the rim where
-                     only the bass reaches, the ring where bass and mid overlap, the core
-                     where all three do. Pixel-exact on 78.8% of columns, measured.
-                     The RGB triple is the same three, for the stacked renderer that reads
-                     it. Signal3Band* below is the band-per-band set, for the mixer the
-                     pioneered4 build moves into the skin: that one adds without dividing by
-                     the largest component, which is what keeps rekordbox's quiet passages
-                     dark and lets its loud ones reach white. Todays build ignores it. -->
-                <SignalLowColor>#0055e1</SignalLowColor>
-                <SignalMidColor>#b4690a</SignalMidColor>
-                <SignalHighColor>#f5ebd7</SignalHighColor>
-                <SignalRGBLowColor>#0055e1</SignalRGBLowColor>
-                <SignalRGBMidColor>#b4690a</SignalRGBMidColor>
-                <SignalRGBHighColor>#f5ebd7</SignalRGBHighColor>
-                <Signal3BandLowColor>#0055e1</Signal3BandLowColor>
-                <Signal3BandMidColor>#ffa600</Signal3BandMidColor>
-                <Signal3BandHighColor>#ffffff</Signal3BandHighColor>
-                <Signal3BandMix>additive</Signal3BandMix>
-                <!-- The card overview draws the three bands as nested lines and, in
-                     stock Mixxx, reads no per-band gain at all: WOverview asks only
-                     for getVisualGain(All) and drawNextPixmapPartLMH goes straight
-                     from the stored bytes. So the card sat at equal gains, where
-                     Mixxx's gamma-lifted high band covers about 70% of the lane and
-                     89 to 99.8% of a card's coloured pixels came out cream. The
-                     pioneered4 build routes those three lines through the same
-                     per-band tables as the mixer; these are the gains it reads.
-                     Same triple as VisualGain_1/2/3 on the scrolling lane, fitted
-                     against rekordbox's own 47.8 / 41.7 / 10.5 rather than by eye.
-                     See docs/the-skin.md. -->
-                <Signal3BandLowGain>1.15</Signal3BandLowGain>
-                <Signal3BandMidGain>0.69</Signal3BandMidGain>
-                <Signal3BandHighGain>0.06</Signal3BandHighGain>
+                <SignalLowColor>#ffffff</SignalLowColor>
+                <SignalMidColor>#f09a28</SignalMidColor>
+                <SignalHighColor>#1d6fe0</SignalHighColor>
+                <PlayedOverlayColor>#40ffffff</PlayedOverlayColor>
+             <Mark>
+              <Control>cue_point</Control>
+              <Text>CUE</Text>
+              <Color>#c85d21</Color>
+              <TextColor>#c85d21</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_1_position</Control>
+              <Text>A</Text>
+              <Color>#f44040</Color>
+              <TextColor>#f44040</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_2_position</Control>
+              <Text>B</Text>
+              <Color>#0ddcf2</Color>
+              <TextColor>#0ddcf2</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_3_position</Control>
+              <Text>C</Text>
+              <Color>#a5df13</Color>
+              <TextColor>#a5df13</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_4_position</Control>
+              <Text>D</Text>
+              <Color>#9d4cfd</Color>
+              <TextColor>#9d4cfd</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_5_position</Control>
+              <Text>E</Text>
+              <Color>#3fec2b</Color>
+              <TextColor>#3fec2b</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_6_position</Control>
+              <Text>F</Text>
+              <Color>#e6681c</Color>
+              <TextColor>#e6681c</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_7_position</Control>
+              <Text>G</Text>
+              <Color>#2749c8</Color>
+              <TextColor>#2749c8</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>hotcue_8_position</Control>
+              <Text>H</Text>
+              <Color>#c7b205</Color>
+              <TextColor>#c7b205</TextColor>
+              <Align>top</Align>
+            </Mark>
+            <Mark>
+              <Control>loop_start_position</Control>
+              <Text>LOOP IN</Text>
+              <Color>#6ee128</Color>
+              <TextColor>#6ee128</TextColor>
+              <Align>bottom</Align>
+            </Mark>
+            <Mark>
+              <Control>loop_end_position</Control>
+              <Text>LOOP OUT</Text>
+              <Color>#6ee128</Color>
+              <TextColor>#6ee128</TextColor>
+              <Align>bottom</Align>
+            </Mark>
+                <Mark>
+                  <Control>loop_start_position</Control>
+                  <Color>#6ee128</Color>
+                </Mark>
+                <Mark>
+                  <Control>loop_end_position</Control>
+                  <Color>#6ee128</Color>
+                </Mark>
+                <MarkRange>
+                  <StartControl>loop_start_position</StartControl>
+                  <EndControl>loop_end_position</EndControl>
+                  <EnabledControl>loop_enabled</EnabledControl>
+                  <Color>#6ee128</Color>
+                  <Opacity>0.8</Opacity>
+                  <DisabledColor>#acacac</DisabledColor>
+                  <DisabledOpacity>0.4</DisabledOpacity>
+                </MarkRange>
+                <Connection>
+                  <ConfigKey>[Channel<Variable name="channel"/>],playposition</ConfigKey>
+                </Connection>
+              </Overview>
+              <Overview>
+                <ObjectName>DeckOverview</ObjectName>
+                <Connection>
+                  <ConfigKey>[Pioneered],ov_blue</ConfigKey>
+                  <BindProperty>visible</BindProperty>
+                </Connection>
+                <Size>0me,<Variable name="ovwf"/>f</Size>
+                <Channel><Variable name="channel"/></Channel>
+                <BgColor>#000</BgColor>
+                <SignalColor>#2f7de6</SignalColor>
+                <SignalLowColor>#1d4fb0</SignalLowColor>
+                <SignalMidColor>#2f7de6</SignalMidColor>
+                <SignalHighColor>#9cc8ff</SignalHighColor>
                 <PlayedOverlayColor>#40ffffff</PlayedOverlayColor>
              <Mark>
               <Control>cue_point</Control>
@@ -342,6 +422,10 @@
             <ObjectName>DeckHeaderBpm</ObjectName>
             <Layout>vertical</Layout>
             <SizePolicy>max,max</SizePolicy>
+            <Connection>
+              <ConfigKey>[Pioneered],bpm_show<Variable name="channel"/></ConfigKey>
+              <BindProperty>visible</BindProperty>
+            </Connection>
             <Children>
               <WidgetGroup>
                 <ObjectName>DeckHeaderBpmTitleRow</ObjectName>

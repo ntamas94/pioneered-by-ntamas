@@ -21,11 +21,10 @@ HIDE = "/usr/local/bin/djbox-osk-hide.sh"
 
 
 def find_dev():
-    # VirMIDI is pinned to card 5; never glob -- a real controller (DDJ-1000
-    # shows up as card 1) would be opened instead and blocked from Mixxx.
     while True:
-        if os.path.exists("/dev/snd/midiC5D0"):
-            return "/dev/snd/midiC5D0"
+        devs = sorted(glob.glob("/dev/snd/midiC5D0"))
+        if devs:
+            return devs[0]
         time.sleep(2)
 
 
@@ -65,16 +64,6 @@ def main():
                     elif byte != 0x7F and level == 0x7F:
                         hide()
                     level = byte
-                elif d1 == 0x26 and byte == 0x7F:
-                    # Audio output toggle: hdmi <-> jack (djbox-audio.sh
-                    # rewrites ~/.asoundrc and restarts Mixxx).
-                    try:
-                        cur = open("/home/dj/.djbox-audio").read().strip()
-                    except OSError:
-                        cur = "hdmi"
-                    nxt = "jack" if cur == "hdmi" else "hdmi"
-                    syslog.syslog("audio -> " + nxt)
-                    subprocess.Popen(["/usr/local/bin/djbox-audio.sh", nxt])
                 elif d1 == 0x25 and byte == 0x7F:
                     # Mixxx version badge pressed: toggle Preferences. No
                     # ControlObject exists for the dialog, so type the
@@ -86,6 +75,14 @@ def main():
                         "then xdotool search --name '^Preferences$' "
                         "windowactivate --sync key Escape; "
                         "else xdotool key ctrl+p; fi"])
+                elif d1 == 0x26 and byte == 0x7F:
+                    # Pioneered: the badge held for three seconds -- power menu.
+                    syslog.syslog("power menu")
+                    subprocess.Popen(["/usr/local/bin/djbox-power-menu"])
+                elif d1 == 0x27 and byte == 0x7F:
+                    # Pioneered: USB1 tapped -- the safe-eject dialog.
+                    syslog.syslog("usb eject")
+                    subprocess.Popen(["/usr/local/bin/djbox-usb-eject"])
                 state = 1  # running status: next pair reuses 0xB0
             # state == 0: inside a foreign message, swallow data bytes
 
