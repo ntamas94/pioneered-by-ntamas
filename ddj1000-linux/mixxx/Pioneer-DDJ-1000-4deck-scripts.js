@@ -1196,15 +1196,8 @@ PioneerDDJ1000.browsePress = function (channel, control, value) {
     if (value === 0) {
         return;
     }
-    print("DDJ dbg push: sidebar_visible=" + engine.getValue("[Sidebar]", "sidebar_visible")
-        + " focus before=" + engine.getValue("[Library]", "focused_widget"));
     PioneerDDJ1000.focusVisiblePane();
-    print("DDJ dbg push: focus after=" + engine.getValue("[Library]", "focused_widget"));
     engine.setValue("[Library]", "GoToItem", 1);
-    engine.beginTimer(300, function () {
-        print("DDJ dbg push: 300ms later sidebar_visible=" + engine.getValue("[Sidebar]", "sidebar_visible")
-            + " focus=" + engine.getValue("[Library]", "focused_widget"));
-    }, true);
 };
 
 // LOAD is the way in and out of the library: pressed while the waveforms are
@@ -1236,8 +1229,6 @@ PioneerDDJ1000.backButton = function (channel, control, value) {
     if (value === 0) {
         return;
     }
-    print("DDJ dbg back: sidebar_visible=" + engine.getValue("[Sidebar]", "sidebar_visible")
-        + " focus=" + engine.getValue("[Library]", "focused_widget"));
     if (!PioneerDDJ1000.onLibraryTab()) {
         PioneerDDJ1000.showTab(PioneerDDJ1000.tabLibrary);
         return;

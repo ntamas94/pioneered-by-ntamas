@@ -574,9 +574,12 @@ CUE_EMPTY_SLOT = bytes((0x9E, 0x2F, 0x27, 0x01, 0x00))
 def key_probe():
     """Test hook for the key on the jog screens: /dev/shm/djbox-keyprobe.json
     can shift the key byte and flip bits of the byte after it, so the codes
-    the unit understands can be found by eye. No file, no effect."""
+    the unit understands can be found by eye. No file, no effect. Research
+    only: it does nothing unless the bridge runs with DJBOX_KEY_PROBE=1."""
     import json
     import os
+    if not KEY_PROBE_ON:
+        return None
     try:
         stamp = os.stat(KEY_PROBE).st_mtime
     except OSError:
@@ -590,6 +593,7 @@ def key_probe():
 
 
 KEY_PROBE = "/dev/shm/djbox-keyprobe.json"
+KEY_PROBE_ON = os.environ.get("DJBOX_KEY_PROBE") == "1"
 PANEL_REPLAY_DELAY = 10.0  # seconds after the mapping starts, before replaying the panel
 key_probe.cache = (None, None)
 
