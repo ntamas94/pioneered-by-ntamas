@@ -20,6 +20,7 @@
   <controller id="DDJ-1000">
     <scriptfiles>
       <file filename="Pioneer-DDJ-1000-4deck-scripts.js" functionprefix="PioneerDDJ1000"/>
+      <file filename="ddj1000-custom.js" functionprefix="DDJ1000Custom"/>
     </scriptfiles>
     <controls>
       <!-- ============ DECK 1 ============ -->
@@ -40,9 +41,9 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 1 SYNC -->
+        <!-- Deck 1 SYNC -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.syncPress</key>
+        <key>DDJ1000Custom.syncButton</key>
         <status>0x90</status>
         <midino>0x58</midino>
         <options><script-binding/></options>
@@ -184,12 +185,12 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 1 SHIFT+KEY LOCK: reset key -->
+        <!-- Deck 1 SHIFT+KEY LOCK: reset key -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>reset_key</key>
+        <key>DDJ1000Custom.tempoRange</key>
         <status>0x90</status>
         <midino>0x60</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+SEMITONE DOWN: match key -->
@@ -224,17 +225,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 BEAT JUMP mode, PAGE left: halve the jump range -->
+        <!-- Deck 1 BEAT JUMP mode, PAGE left: halve the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.jumpRangeDown</key>
+        <key>DDJ1000Custom.pageLeft</key>
         <status>0x90</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 BEAT JUMP mode, PAGE right: double the jump range -->
+        <!-- Deck 1 BEAT JUMP mode, PAGE right: double the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.jumpRangeUp</key>
+        <key>DDJ1000Custom.pageRight</key>
         <status>0x90</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -392,9 +393,9 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 JOG outer ring -->
+        <!-- Deck 1 JOG outer ring -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.jogBend</key>
+        <key>DDJ1000Custom.jogNudge</key>
         <status>0xB0</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
@@ -456,20 +457,20 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 TEMPO fader MSB -->
+        <!-- Deck 1 TEMPO fader MSB -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoMsb</key>
         <status>0xB0</status>
         <midino>0x00</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 TEMPO fader LSB -->
+        <!-- Deck 1 TEMPO fader LSB -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoLsb</key>
         <status>0xB0</status>
         <midino>0x20</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 TRIM / gain MSB -->
@@ -552,28 +553,28 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- Deck 1 COLOR FX MSB -->
+        <!-- Deck 1 COLOR FX MSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel1]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobMsb</key>
         <status>0xB6</status>
         <midino>0x17</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 COLOR FX LSB -->
+        <!-- Deck 1 COLOR FX LSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel1]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobLsb</key>
         <status>0xB6</status>
         <midino>0x37</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 1 hot cue 1 -->
+        <!-- Deck 1 PAD 1 hot cue 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_1_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x00</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 1 clear hot cue 1 -->
@@ -616,17 +617,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 1 beat jump 1 backward, page 1 -->
+        <!-- Deck 1 PAD 1 beat jump 1 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x20</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 1 beat jump 1 backward, page 2 -->
+        <!-- Deck 1 PAD 1 beat jump 1 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x28</midino>
         <options><script-binding/></options>
@@ -664,12 +665,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 2 hot cue 2 -->
+        <!-- Deck 1 PAD 2 hot cue 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_2_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x01</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 2 clear hot cue 2 -->
@@ -712,17 +713,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 2 beat jump 1 forward, page 1 -->
+        <!-- Deck 1 PAD 2 beat jump 1 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 2 beat jump 1 forward, page 2 -->
+        <!-- Deck 1 PAD 2 beat jump 1 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x29</midino>
         <options><script-binding/></options>
@@ -760,12 +761,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 3 hot cue 3 -->
+        <!-- Deck 1 PAD 3 hot cue 3 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_3_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x02</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 3 clear hot cue 3 -->
@@ -808,17 +809,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 3 beat jump 2 backward, page 1 -->
+        <!-- Deck 1 PAD 3 beat jump 2 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x22</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 3 beat jump 2 backward, page 2 -->
+        <!-- Deck 1 PAD 3 beat jump 2 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2A</midino>
         <options><script-binding/></options>
@@ -856,12 +857,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 4 hot cue 4 -->
+        <!-- Deck 1 PAD 4 hot cue 4 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_4_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x03</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 4 clear hot cue 4 -->
@@ -904,17 +905,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 4 beat jump 2 forward, page 1 -->
+        <!-- Deck 1 PAD 4 beat jump 2 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x23</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 4 beat jump 2 forward, page 2 -->
+        <!-- Deck 1 PAD 4 beat jump 2 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2B</midino>
         <options><script-binding/></options>
@@ -952,12 +953,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 5 hot cue 5 -->
+        <!-- Deck 1 PAD 5 hot cue 5 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_5_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x04</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 5 clear hot cue 5 -->
@@ -1000,17 +1001,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 5 beat jump 4 backward, page 1 -->
+        <!-- Deck 1 PAD 5 beat jump 4 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x24</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 5 beat jump 4 backward, page 2 -->
+        <!-- Deck 1 PAD 5 beat jump 4 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2C</midino>
         <options><script-binding/></options>
@@ -1048,12 +1049,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 6 hot cue 6 -->
+        <!-- Deck 1 PAD 6 hot cue 6 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_6_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x05</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 6 clear hot cue 6 -->
@@ -1096,17 +1097,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 6 beat jump 4 forward, page 1 -->
+        <!-- Deck 1 PAD 6 beat jump 4 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x25</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 6 beat jump 4 forward, page 2 -->
+        <!-- Deck 1 PAD 6 beat jump 4 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2D</midino>
         <options><script-binding/></options>
@@ -1144,12 +1145,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 7 hot cue 7 -->
+        <!-- Deck 1 PAD 7 hot cue 7 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_7_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x06</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 7 clear hot cue 7 -->
@@ -1192,17 +1193,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 7 beat jump 8 backward, page 1 -->
+        <!-- Deck 1 PAD 7 beat jump 8 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 7 beat jump 8 backward, page 2 -->
+        <!-- Deck 1 PAD 7 beat jump 8 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -1240,12 +1241,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 8 hot cue 8 -->
+        <!-- Deck 1 PAD 8 hot cue 8 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>hotcue_8_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x07</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 1 SHIFT+PAD 8 clear hot cue 8 -->
@@ -1280,17 +1281,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 8 beat jump 8 forward, page 1 -->
+        <!-- Deck 1 PAD 8 beat jump 8 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x27</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 1 PAD 8 beat jump 8 forward, page 2 -->
+        <!-- Deck 1 PAD 8 beat jump 8 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x97</status>
         <midino>0x2F</midino>
         <options><script-binding/></options>
@@ -1345,9 +1346,9 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 2 SYNC -->
+        <!-- Deck 2 SYNC -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.syncPress</key>
+        <key>DDJ1000Custom.syncButton</key>
         <status>0x91</status>
         <midino>0x58</midino>
         <options><script-binding/></options>
@@ -1489,12 +1490,12 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 2 SHIFT+KEY LOCK: reset key -->
+        <!-- Deck 2 SHIFT+KEY LOCK: reset key -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>reset_key</key>
+        <key>DDJ1000Custom.tempoRange</key>
         <status>0x91</status>
         <midino>0x60</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+SEMITONE DOWN: match key -->
@@ -1529,17 +1530,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 BEAT JUMP mode, PAGE left: halve the jump range -->
+        <!-- Deck 2 BEAT JUMP mode, PAGE left: halve the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.jumpRangeDown</key>
+        <key>DDJ1000Custom.pageLeft</key>
         <status>0x91</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 BEAT JUMP mode, PAGE right: double the jump range -->
+        <!-- Deck 2 BEAT JUMP mode, PAGE right: double the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.jumpRangeUp</key>
+        <key>DDJ1000Custom.pageRight</key>
         <status>0x91</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -1697,9 +1698,9 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 JOG outer ring -->
+        <!-- Deck 2 JOG outer ring -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.jogBend</key>
+        <key>DDJ1000Custom.jogNudge</key>
         <status>0xB1</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
@@ -1761,20 +1762,20 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 TEMPO fader MSB -->
+        <!-- Deck 2 TEMPO fader MSB -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoMsb</key>
         <status>0xB1</status>
         <midino>0x00</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 TEMPO fader LSB -->
+        <!-- Deck 2 TEMPO fader LSB -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoLsb</key>
         <status>0xB1</status>
         <midino>0x20</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 TRIM / gain MSB -->
@@ -1857,28 +1858,28 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- Deck 2 COLOR FX MSB -->
+        <!-- Deck 2 COLOR FX MSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel2]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobMsb</key>
         <status>0xB6</status>
         <midino>0x18</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 COLOR FX LSB -->
+        <!-- Deck 2 COLOR FX LSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel2]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobLsb</key>
         <status>0xB6</status>
         <midino>0x38</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 1 hot cue 1 -->
+        <!-- Deck 2 PAD 1 hot cue 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_1_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x00</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 1 clear hot cue 1 -->
@@ -1921,17 +1922,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 1 beat jump 1 backward, page 1 -->
+        <!-- Deck 2 PAD 1 beat jump 1 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x20</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 1 beat jump 1 backward, page 2 -->
+        <!-- Deck 2 PAD 1 beat jump 1 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x28</midino>
         <options><script-binding/></options>
@@ -1969,12 +1970,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 2 hot cue 2 -->
+        <!-- Deck 2 PAD 2 hot cue 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_2_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x01</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 2 clear hot cue 2 -->
@@ -2017,17 +2018,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 2 beat jump 1 forward, page 1 -->
+        <!-- Deck 2 PAD 2 beat jump 1 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 2 beat jump 1 forward, page 2 -->
+        <!-- Deck 2 PAD 2 beat jump 1 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x29</midino>
         <options><script-binding/></options>
@@ -2065,12 +2066,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 3 hot cue 3 -->
+        <!-- Deck 2 PAD 3 hot cue 3 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_3_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x02</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 3 clear hot cue 3 -->
@@ -2113,17 +2114,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 3 beat jump 2 backward, page 1 -->
+        <!-- Deck 2 PAD 3 beat jump 2 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x22</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 3 beat jump 2 backward, page 2 -->
+        <!-- Deck 2 PAD 3 beat jump 2 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2A</midino>
         <options><script-binding/></options>
@@ -2161,12 +2162,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 4 hot cue 4 -->
+        <!-- Deck 2 PAD 4 hot cue 4 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_4_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x03</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 4 clear hot cue 4 -->
@@ -2209,17 +2210,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 4 beat jump 2 forward, page 1 -->
+        <!-- Deck 2 PAD 4 beat jump 2 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x23</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 4 beat jump 2 forward, page 2 -->
+        <!-- Deck 2 PAD 4 beat jump 2 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2B</midino>
         <options><script-binding/></options>
@@ -2257,12 +2258,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 5 hot cue 5 -->
+        <!-- Deck 2 PAD 5 hot cue 5 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_5_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x04</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 5 clear hot cue 5 -->
@@ -2305,17 +2306,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 5 beat jump 4 backward, page 1 -->
+        <!-- Deck 2 PAD 5 beat jump 4 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x24</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 5 beat jump 4 backward, page 2 -->
+        <!-- Deck 2 PAD 5 beat jump 4 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2C</midino>
         <options><script-binding/></options>
@@ -2353,12 +2354,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 6 hot cue 6 -->
+        <!-- Deck 2 PAD 6 hot cue 6 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_6_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x05</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 6 clear hot cue 6 -->
@@ -2401,17 +2402,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 6 beat jump 4 forward, page 1 -->
+        <!-- Deck 2 PAD 6 beat jump 4 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x25</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 6 beat jump 4 forward, page 2 -->
+        <!-- Deck 2 PAD 6 beat jump 4 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2D</midino>
         <options><script-binding/></options>
@@ -2449,12 +2450,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 7 hot cue 7 -->
+        <!-- Deck 2 PAD 7 hot cue 7 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_7_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x06</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 7 clear hot cue 7 -->
@@ -2497,17 +2498,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 7 beat jump 8 backward, page 1 -->
+        <!-- Deck 2 PAD 7 beat jump 8 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 7 beat jump 8 backward, page 2 -->
+        <!-- Deck 2 PAD 7 beat jump 8 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -2545,12 +2546,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 8 hot cue 8 -->
+        <!-- Deck 2 PAD 8 hot cue 8 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>hotcue_8_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x07</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 2 SHIFT+PAD 8 clear hot cue 8 -->
@@ -2585,17 +2586,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 8 beat jump 8 forward, page 1 -->
+        <!-- Deck 2 PAD 8 beat jump 8 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x27</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 2 PAD 8 beat jump 8 forward, page 2 -->
+        <!-- Deck 2 PAD 8 beat jump 8 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel2]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x99</status>
         <midino>0x2F</midino>
         <options><script-binding/></options>
@@ -2650,9 +2651,9 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 3 SYNC -->
+        <!-- Deck 3 SYNC -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.syncPress</key>
+        <key>DDJ1000Custom.syncButton</key>
         <status>0x92</status>
         <midino>0x58</midino>
         <options><script-binding/></options>
@@ -2794,12 +2795,12 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 3 SHIFT+KEY LOCK: reset key -->
+        <!-- Deck 3 SHIFT+KEY LOCK: reset key -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>reset_key</key>
+        <key>DDJ1000Custom.tempoRange</key>
         <status>0x92</status>
         <midino>0x60</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+SEMITONE DOWN: match key -->
@@ -2834,17 +2835,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 BEAT JUMP mode, PAGE left: halve the jump range -->
+        <!-- Deck 3 BEAT JUMP mode, PAGE left: halve the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.jumpRangeDown</key>
+        <key>DDJ1000Custom.pageLeft</key>
         <status>0x92</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 BEAT JUMP mode, PAGE right: double the jump range -->
+        <!-- Deck 3 BEAT JUMP mode, PAGE right: double the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.jumpRangeUp</key>
+        <key>DDJ1000Custom.pageRight</key>
         <status>0x92</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -3002,9 +3003,9 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 JOG outer ring -->
+        <!-- Deck 3 JOG outer ring -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.jogBend</key>
+        <key>DDJ1000Custom.jogNudge</key>
         <status>0xB2</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
@@ -3066,20 +3067,20 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 TEMPO fader MSB -->
+        <!-- Deck 3 TEMPO fader MSB -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoMsb</key>
         <status>0xB2</status>
         <midino>0x00</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 TEMPO fader LSB -->
+        <!-- Deck 3 TEMPO fader LSB -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoLsb</key>
         <status>0xB2</status>
         <midino>0x20</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 TRIM / gain MSB -->
@@ -3162,28 +3163,28 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- Deck 3 COLOR FX MSB -->
+        <!-- Deck 3 COLOR FX MSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel3]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobMsb</key>
         <status>0xB6</status>
         <midino>0x19</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 COLOR FX LSB -->
+        <!-- Deck 3 COLOR FX LSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel3]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobLsb</key>
         <status>0xB6</status>
         <midino>0x39</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 1 hot cue 1 -->
+        <!-- Deck 3 PAD 1 hot cue 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_1_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x00</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 1 clear hot cue 1 -->
@@ -3226,17 +3227,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 1 beat jump 1 backward, page 1 -->
+        <!-- Deck 3 PAD 1 beat jump 1 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x20</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 1 beat jump 1 backward, page 2 -->
+        <!-- Deck 3 PAD 1 beat jump 1 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x28</midino>
         <options><script-binding/></options>
@@ -3274,12 +3275,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 2 hot cue 2 -->
+        <!-- Deck 3 PAD 2 hot cue 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_2_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x01</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 2 clear hot cue 2 -->
@@ -3322,17 +3323,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 2 beat jump 1 forward, page 1 -->
+        <!-- Deck 3 PAD 2 beat jump 1 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 2 beat jump 1 forward, page 2 -->
+        <!-- Deck 3 PAD 2 beat jump 1 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x29</midino>
         <options><script-binding/></options>
@@ -3370,12 +3371,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 3 hot cue 3 -->
+        <!-- Deck 3 PAD 3 hot cue 3 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_3_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x02</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 3 clear hot cue 3 -->
@@ -3418,17 +3419,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 3 beat jump 2 backward, page 1 -->
+        <!-- Deck 3 PAD 3 beat jump 2 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x22</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 3 beat jump 2 backward, page 2 -->
+        <!-- Deck 3 PAD 3 beat jump 2 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2A</midino>
         <options><script-binding/></options>
@@ -3466,12 +3467,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 4 hot cue 4 -->
+        <!-- Deck 3 PAD 4 hot cue 4 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_4_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x03</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 4 clear hot cue 4 -->
@@ -3514,17 +3515,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 4 beat jump 2 forward, page 1 -->
+        <!-- Deck 3 PAD 4 beat jump 2 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x23</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 4 beat jump 2 forward, page 2 -->
+        <!-- Deck 3 PAD 4 beat jump 2 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2B</midino>
         <options><script-binding/></options>
@@ -3562,12 +3563,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 5 hot cue 5 -->
+        <!-- Deck 3 PAD 5 hot cue 5 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_5_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x04</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 5 clear hot cue 5 -->
@@ -3610,17 +3611,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 5 beat jump 4 backward, page 1 -->
+        <!-- Deck 3 PAD 5 beat jump 4 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x24</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 5 beat jump 4 backward, page 2 -->
+        <!-- Deck 3 PAD 5 beat jump 4 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2C</midino>
         <options><script-binding/></options>
@@ -3658,12 +3659,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 6 hot cue 6 -->
+        <!-- Deck 3 PAD 6 hot cue 6 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_6_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x05</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 6 clear hot cue 6 -->
@@ -3706,17 +3707,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 6 beat jump 4 forward, page 1 -->
+        <!-- Deck 3 PAD 6 beat jump 4 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x25</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 6 beat jump 4 forward, page 2 -->
+        <!-- Deck 3 PAD 6 beat jump 4 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2D</midino>
         <options><script-binding/></options>
@@ -3754,12 +3755,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 7 hot cue 7 -->
+        <!-- Deck 3 PAD 7 hot cue 7 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_7_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x06</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 7 clear hot cue 7 -->
@@ -3802,17 +3803,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 7 beat jump 8 backward, page 1 -->
+        <!-- Deck 3 PAD 7 beat jump 8 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 7 beat jump 8 backward, page 2 -->
+        <!-- Deck 3 PAD 7 beat jump 8 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -3850,12 +3851,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 8 hot cue 8 -->
+        <!-- Deck 3 PAD 8 hot cue 8 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>hotcue_8_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x07</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 3 SHIFT+PAD 8 clear hot cue 8 -->
@@ -3890,17 +3891,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 8 beat jump 8 forward, page 1 -->
+        <!-- Deck 3 PAD 8 beat jump 8 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x27</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 3 PAD 8 beat jump 8 forward, page 2 -->
+        <!-- Deck 3 PAD 8 beat jump 8 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel3]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9B</status>
         <midino>0x2F</midino>
         <options><script-binding/></options>
@@ -3955,9 +3956,9 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 4 SYNC -->
+        <!-- Deck 4 SYNC -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.syncPress</key>
+        <key>DDJ1000Custom.syncButton</key>
         <status>0x93</status>
         <midino>0x58</midino>
         <options><script-binding/></options>
@@ -4099,12 +4100,12 @@
         <options><normal/></options>
       </control>
       <control>
-        <!-- Deck 4 SHIFT+KEY LOCK: reset key -->
+        <!-- Deck 4 SHIFT+KEY LOCK: reset key -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>reset_key</key>
+        <key>DDJ1000Custom.tempoRange</key>
         <status>0x93</status>
         <midino>0x60</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+SEMITONE DOWN: match key -->
@@ -4139,17 +4140,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 BEAT JUMP mode, PAGE left: halve the jump range -->
+        <!-- Deck 4 BEAT JUMP mode, PAGE left: halve the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.jumpRangeDown</key>
+        <key>DDJ1000Custom.pageLeft</key>
         <status>0x93</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 BEAT JUMP mode, PAGE right: double the jump range -->
+        <!-- Deck 4 BEAT JUMP mode, PAGE right: double the jump range -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.jumpRangeUp</key>
+        <key>DDJ1000Custom.pageRight</key>
         <status>0x93</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -4307,9 +4308,9 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 JOG outer ring -->
+        <!-- Deck 4 JOG outer ring -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.jogBend</key>
+        <key>DDJ1000Custom.jogNudge</key>
         <status>0xB3</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
@@ -4371,20 +4372,20 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 TEMPO fader MSB -->
+        <!-- Deck 4 TEMPO fader MSB -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoMsb</key>
         <status>0xB3</status>
         <midino>0x00</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 TEMPO fader LSB -->
+        <!-- Deck 4 TEMPO fader LSB -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>rate</key>
+        <key>DDJ1000Custom.tempoLsb</key>
         <status>0xB3</status>
         <midino>0x20</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 TRIM / gain MSB -->
@@ -4467,28 +4468,28 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- Deck 4 COLOR FX MSB -->
+        <!-- Deck 4 COLOR FX MSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel4]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobMsb</key>
         <status>0xB6</status>
         <midino>0x1A</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 COLOR FX LSB -->
+        <!-- Deck 4 COLOR FX LSB -&gt; ddj1000-custom.js -->
         <group>[QuickEffectRack1_[Channel4]]</group>
-        <key>super1</key>
+        <key>DDJ1000Custom.colorKnobLsb</key>
         <status>0xB6</status>
         <midino>0x3A</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 1 hot cue 1 -->
+        <!-- Deck 4 PAD 1 hot cue 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_1_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x00</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 1 clear hot cue 1 -->
@@ -4531,17 +4532,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 1 beat jump 1 backward, page 1 -->
+        <!-- Deck 4 PAD 1 beat jump 1 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x20</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 1 beat jump 1 backward, page 2 -->
+        <!-- Deck 4 PAD 1 beat jump 1 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x28</midino>
         <options><script-binding/></options>
@@ -4579,12 +4580,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 2 hot cue 2 -->
+        <!-- Deck 4 PAD 2 hot cue 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_2_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x01</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 2 clear hot cue 2 -->
@@ -4627,17 +4628,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 2 beat jump 1 forward, page 1 -->
+        <!-- Deck 4 PAD 2 beat jump 1 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 2 beat jump 1 forward, page 2 -->
+        <!-- Deck 4 PAD 2 beat jump 1 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x29</midino>
         <options><script-binding/></options>
@@ -4675,12 +4676,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 3 hot cue 3 -->
+        <!-- Deck 4 PAD 3 hot cue 3 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_3_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x02</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 3 clear hot cue 3 -->
@@ -4723,17 +4724,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 3 beat jump 2 backward, page 1 -->
+        <!-- Deck 4 PAD 3 beat jump 2 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x22</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 3 beat jump 2 backward, page 2 -->
+        <!-- Deck 4 PAD 3 beat jump 2 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2A</midino>
         <options><script-binding/></options>
@@ -4771,12 +4772,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 4 hot cue 4 -->
+        <!-- Deck 4 PAD 4 hot cue 4 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_4_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x03</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 4 clear hot cue 4 -->
@@ -4819,17 +4820,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 4 beat jump 2 forward, page 1 -->
+        <!-- Deck 4 PAD 4 beat jump 2 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x23</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 4 beat jump 2 forward, page 2 -->
+        <!-- Deck 4 PAD 4 beat jump 2 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2B</midino>
         <options><script-binding/></options>
@@ -4867,12 +4868,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 5 hot cue 5 -->
+        <!-- Deck 4 PAD 5 hot cue 5 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_5_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x04</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 5 clear hot cue 5 -->
@@ -4915,17 +4916,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 5 beat jump 4 backward, page 1 -->
+        <!-- Deck 4 PAD 5 beat jump 4 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x24</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 5 beat jump 4 backward, page 2 -->
+        <!-- Deck 4 PAD 5 beat jump 4 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2C</midino>
         <options><script-binding/></options>
@@ -4963,12 +4964,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 6 hot cue 6 -->
+        <!-- Deck 4 PAD 6 hot cue 6 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_6_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x05</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 6 clear hot cue 6 -->
@@ -5011,17 +5012,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 6 beat jump 4 forward, page 1 -->
+        <!-- Deck 4 PAD 6 beat jump 4 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x25</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 6 beat jump 4 forward, page 2 -->
+        <!-- Deck 4 PAD 6 beat jump 4 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2D</midino>
         <options><script-binding/></options>
@@ -5059,12 +5060,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 7 hot cue 7 -->
+        <!-- Deck 4 PAD 7 hot cue 7 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_7_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x06</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 7 clear hot cue 7 -->
@@ -5107,17 +5108,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 7 beat jump 8 backward, page 1 -->
+        <!-- Deck 4 PAD 7 beat jump 8 backward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 7 beat jump 8 backward, page 2 -->
+        <!-- Deck 4 PAD 7 beat jump 8 backward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2E</midino>
         <options><script-binding/></options>
@@ -5155,12 +5156,12 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 8 hot cue 8 -->
+        <!-- Deck 4 PAD 8 hot cue 8 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>hotcue_8_activate</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x07</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- Deck 4 SHIFT+PAD 8 clear hot cue 8 -->
@@ -5195,17 +5196,17 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 8 beat jump 8 forward, page 1 -->
+        <!-- Deck 4 PAD 8 beat jump 8 forward, page 1 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x27</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- Deck 4 PAD 8 beat jump 8 forward, page 2 -->
+        <!-- Deck 4 PAD 8 beat jump 8 forward, page 2 -&gt; ddj1000-custom.js -->
         <group>[Channel4]</group>
-        <key>PioneerDDJ1000.beatJumpPad</key>
+        <key>DDJ1000Custom.pad</key>
         <status>0x9D</status>
         <midino>0x2F</midino>
         <options><script-binding/></options>
@@ -5243,207 +5244,157 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select LOW CUT ECHO -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect20</key>
+        <!-- BEAT FX select LOW CUT ECHO -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x20</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select ECHO -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect21</key>
+        <!-- BEAT FX select ECHO -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x21</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select MT DELAY -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect22</key>
+        <!-- BEAT FX select MT DELAY -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x22</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select SPIRAL -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect23</key>
+        <!-- BEAT FX select SPIRAL -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x23</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select REVERB -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect24</key>
+        <!-- BEAT FX select REVERB -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x24</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select TRANS -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect25</key>
+        <!-- BEAT FX select TRANS -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x25</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select ENIGMA JET -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect26</key>
+        <!-- BEAT FX select ENIGMA JET -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x26</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select FLANGER -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect27</key>
+        <!-- BEAT FX select FLANGER -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x27</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select PHASER -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect28</key>
+        <!-- BEAT FX select PHASER -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x28</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select PITCH -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect29</key>
+        <!-- BEAT FX select PITCH -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x29</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select SLIP ROLL -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect2A</key>
+        <!-- BEAT FX select SLIP ROLL -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x2A</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select ROLL -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect2B</key>
+        <!-- BEAT FX select ROLL -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x2B</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select MOBIUS SAW -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect2C</key>
+        <!-- BEAT FX select MOBIUS SAW -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x2C</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX select MOBIUS TRIANGLE -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.selectEffect2D</key>
+        <!-- BEAT FX select MOBIUS TRIANGLE -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxSelect</key>
         <status>0x94</status>
         <midino>0x2D</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX assign to CH1 -->
+        <!-- BEAT FX assign to CH1 -&gt; ddj1000-custom.js -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel1]_enable</key>
+        <key>DDJ1000Custom.fxChannel</key>
         <status>0x94</status>
         <midino>0x10</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
-      <output>
-        <!-- BEAT FX CH1 lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel1]_enable</key>
-        <status>0x94</status>
-        <midino>0x10</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
-        <!-- BEAT FX assign to CH2 -->
+        <!-- BEAT FX assign to CH2 -&gt; ddj1000-custom.js -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel2]_enable</key>
+        <key>DDJ1000Custom.fxChannel</key>
         <status>0x94</status>
         <midino>0x11</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
-      <output>
-        <!-- BEAT FX CH2 lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel2]_enable</key>
-        <status>0x94</status>
-        <midino>0x11</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
-        <!-- BEAT FX assign to CH3 -->
+        <!-- BEAT FX assign to CH3 -&gt; ddj1000-custom.js -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel3]_enable</key>
+        <key>DDJ1000Custom.fxChannel</key>
         <status>0x94</status>
         <midino>0x12</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
-      <output>
-        <!-- BEAT FX CH3 lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel3]_enable</key>
-        <status>0x94</status>
-        <midino>0x12</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
-        <!-- BEAT FX assign to CH4 -->
+        <!-- BEAT FX assign to CH4 -&gt; ddj1000-custom.js -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel4]_enable</key>
+        <key>DDJ1000Custom.fxChannel</key>
         <status>0x94</status>
         <midino>0x13</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
-      <output>
-        <!-- BEAT FX CH4 lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Channel4]_enable</key>
-        <status>0x94</status>
-        <midino>0x13</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
-        <!-- BEAT FX assign to MASTER -->
+        <!-- BEAT FX assign to MASTER -&gt; ddj1000-custom.js -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Master]_enable</key>
+        <key>DDJ1000Custom.fxChannel</key>
         <status>0x94</status>
         <midino>0x14</midino>
-        <options><normal/></options>
+        <options><script-binding/></options>
       </control>
-      <output>
-        <!-- BEAT FX MASTER lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>group_[Master]_enable</key>
-        <status>0x94</status>
-        <midino>0x14</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
         <!-- BEAT FX ON/OFF -->
         <group>[EffectRack1_EffectUnit1]</group>
@@ -5452,28 +5403,18 @@
         <midino>0x47</midino>
         <options><normal/></options>
       </control>
-      <output>
-        <!-- BEAT FX lamp -->
-        <group>[EffectRack1_EffectUnit1]</group>
-        <key>enabled</key>
-        <status>0x94</status>
-        <midino>0x47</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <control>
-        <!-- BEAT FX beat down -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.beatDown</key>
+        <!-- BEAT FX beat down -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxBeat</key>
         <status>0x94</status>
         <midino>0x4A</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- BEAT FX beat up -->
-        <group>[EffectRack1_EffectUnit1_Effect1]</group>
-        <key>PioneerDDJ1000.beatUp</key>
+        <!-- BEAT FX beat up -&gt; ddj1000-custom.js -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxBeat</key>
         <status>0x94</status>
         <midino>0x4B</midino>
         <options><script-binding/></options>
@@ -5481,10 +5422,10 @@
       <control>
         <!-- BEAT FX LEVEL/DEPTH -->
         <group>[EffectRack1_EffectUnit1]</group>
-        <key>super1</key>
+        <key>mix</key>
         <status>0xB4</status>
         <midino>0x02</midino>
-        <options><normal/></options>
+        <options><fourteen-bit-msb/></options>
       </control>
       <!-- ============ MIXER ============ -->
       <control>
@@ -5504,20 +5445,20 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- MASTER LEVEL MSB -->
+        <!-- MASTER LEVEL MSB -&gt; ddj1000-custom.js -->
         <group>[Master]</group>
-        <key>gain</key>
+        <key>DDJ1000Custom.masterLevelIgnore</key>
         <status>0xB6</status>
         <midino>0x08</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- MASTER LEVEL LSB -->
+        <!-- MASTER LEVEL LSB -&gt; ddj1000-custom.js -->
         <group>[Master]</group>
-        <key>gain</key>
+        <key>DDJ1000Custom.masterLevelIgnore</key>
         <status>0xB6</status>
         <midino>0x28</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- HEADPHONE LEVEL MSB -->
@@ -5536,20 +5477,20 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- HEADPHONE MIXING MSB -->
+        <!-- HEADPHONE MIXING MSB -&gt; ddj1000-custom.js -->
         <group>[Master]</group>
-        <key>headMix</key>
+        <key>DDJ1000Custom.headMixMsb</key>
         <status>0xB6</status>
         <midino>0x0C</midino>
-        <options><fourteen-bit-msb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
-        <!-- HEADPHONE MIXING LSB -->
+        <!-- HEADPHONE MIXING LSB -&gt; ddj1000-custom.js -->
         <group>[Master]</group>
-        <key>headMix</key>
+        <key>DDJ1000Custom.headMixLsb</key>
         <status>0xB6</status>
         <midino>0x2C</midino>
-        <options><fourteen-bit-lsb/></options>
+        <options><script-binding/></options>
       </control>
       <control>
         <!-- SAMPLER VOLUME MSB -->
@@ -5568,25 +5509,25 @@
         <options><fourteen-bit-lsb/></options>
       </control>
       <control>
-        <!-- TRAX encoder turn -->
+        <!-- TRAX encoder turn -&gt; ddj1000-custom.js -->
         <group>[Library]</group>
-        <key>PioneerDDJ1000.browse</key>
+        <key>DDJ1000Custom.browseTurn</key>
         <status>0xB6</status>
         <midino>0x40</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- SHIFT+TRAX encoder turn -->
+        <!-- SHIFT+TRAX encoder turn -&gt; ddj1000-custom.js -->
         <group>[Library]</group>
-        <key>PioneerDDJ1000.browseFast</key>
+        <key>DDJ1000Custom.zoom</key>
         <status>0xB6</status>
         <midino>0x64</midino>
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- TRAX encoder press -->
+        <!-- TRAX encoder press -&gt; ddj1000-custom.js -->
         <group>[Library]</group>
-        <key>PioneerDDJ1000.browsePress</key>
+        <key>DDJ1000Custom.deb_96_41</key>
         <status>0x96</status>
         <midino>0x41</midino>
         <options><script-binding/></options>
@@ -5624,9 +5565,9 @@
         <options><script-binding/></options>
       </control>
       <control>
-        <!-- LOAD deck 1 -->
+        <!-- LOAD deck 1 -&gt; ddj1000-custom.js -->
         <group>[Channel1]</group>
-        <key>PioneerDDJ1000.loadDeck1</key>
+        <key>DDJ1000Custom.deb_96_46</key>
         <status>0x96</status>
         <midino>0x46</midino>
         <options><script-binding/></options>
@@ -5654,6 +5595,503 @@
         <status>0x96</status>
         <midino>0x49</midino>
         <options><script-binding/></options>
+      </control>
+      <!-- ============ ddj1000-custom.js ============ -->
+      <control>
+        <!-- Deck 1 PAD 1 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x00</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 2 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x01</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 3 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x02</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 4 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x03</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 5 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x04</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 6 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x05</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 7 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x06</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD 8 hot cue release -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x87</status>
+        <midino>0x07</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 HOT CUE mode -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.hotcueMode</key>
+        <status>0x90</status>
+        <midino>0x1B</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 BEAT JUMP mode -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.beatJumpMode</key>
+        <status>0x90</status>
+        <midino>0x20</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD page left (second address) -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pageLeft</key>
+        <status>0x90</status>
+        <midino>0x24</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 PAD page right (second address) -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.pageRight</key>
+        <status>0x90</status>
+        <midino>0x2C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 1 DECK select -->
+        <group>[Channel1]</group>
+        <key>DDJ1000Custom.deckActive</key>
+        <status>0x90</status>
+        <midino>0x3C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 1 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x00</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 2 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x01</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 3 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x02</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 4 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x03</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 5 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x04</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 6 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x05</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 7 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x06</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD 8 hot cue release -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x89</status>
+        <midino>0x07</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 HOT CUE mode -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.hotcueMode</key>
+        <status>0x91</status>
+        <midino>0x1B</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 BEAT JUMP mode -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.beatJumpMode</key>
+        <status>0x91</status>
+        <midino>0x20</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD page left (second address) -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pageLeft</key>
+        <status>0x91</status>
+        <midino>0x24</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 PAD page right (second address) -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.pageRight</key>
+        <status>0x91</status>
+        <midino>0x2C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 2 DECK select -->
+        <group>[Channel2]</group>
+        <key>DDJ1000Custom.deckActive</key>
+        <status>0x91</status>
+        <midino>0x3C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 1 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x00</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 2 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x01</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 3 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x02</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 4 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x03</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 5 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x04</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 6 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x05</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 7 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x06</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD 8 hot cue release -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8B</status>
+        <midino>0x07</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 HOT CUE mode -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.hotcueMode</key>
+        <status>0x92</status>
+        <midino>0x1B</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 BEAT JUMP mode -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.beatJumpMode</key>
+        <status>0x92</status>
+        <midino>0x20</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD page left (second address) -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pageLeft</key>
+        <status>0x92</status>
+        <midino>0x24</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 PAD page right (second address) -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.pageRight</key>
+        <status>0x92</status>
+        <midino>0x2C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 3 DECK select -->
+        <group>[Channel3]</group>
+        <key>DDJ1000Custom.deckActive</key>
+        <status>0x92</status>
+        <midino>0x3C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 1 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x00</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 2 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x01</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 3 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x02</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 4 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x03</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 5 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x04</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 6 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x05</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 7 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x06</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD 8 hot cue release -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pad</key>
+        <status>0x8D</status>
+        <midino>0x07</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 HOT CUE mode -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.hotcueMode</key>
+        <status>0x93</status>
+        <midino>0x1B</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 BEAT JUMP mode -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.beatJumpMode</key>
+        <status>0x93</status>
+        <midino>0x20</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD page left (second address) -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pageLeft</key>
+        <status>0x93</status>
+        <midino>0x24</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 PAD page right (second address) -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.pageRight</key>
+        <status>0x93</status>
+        <midino>0x2C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- Deck 4 DECK select -->
+        <group>[Channel4]</group>
+        <key>DDJ1000Custom.deckActive</key>
+        <status>0x93</status>
+        <midino>0x3C</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- BEAT FX ON/OFF press -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxOnOff</key>
+        <status>0x94</status>
+        <midino>0x46</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- BEAT FX ON/OFF release -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxOnOff</key>
+        <status>0x84</status>
+        <midino>0x46</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- BEAT FX channel select 0x15 -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxChannel</key>
+        <status>0x94</status>
+        <midino>0x15</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- BEAT FX channel select 0x16 -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>DDJ1000Custom.fxChannel</key>
+        <status>0x94</status>
+        <midino>0x16</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- MASTER CUE -->
+        <group>[Master]</group>
+        <key>DDJ1000Custom.masterCueButton</key>
+        <status>0x96</status>
+        <midino>0x63</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- COLOR FX button 0 -->
+        <group>[Master]</group>
+        <key>DDJ1000Custom.colorFxButton</key>
+        <status>0x96</status>
+        <midino>0x00</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- COLOR FX button 1 -->
+        <group>[Master]</group>
+        <key>DDJ1000Custom.colorFxButton</key>
+        <status>0x96</status>
+        <midino>0x01</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- COLOR FX button 2 -->
+        <group>[Master]</group>
+        <key>DDJ1000Custom.colorFxButton</key>
+        <status>0x96</status>
+        <midino>0x02</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- COLOR FX button 3 -->
+        <group>[Master]</group>
+        <key>DDJ1000Custom.colorFxButton</key>
+        <status>0x96</status>
+        <midino>0x03</midino>
+        <options><script-binding/></options>
+      </control>
+      <control>
+        <!-- BEAT FX LEVEL/DEPTH LSB -->
+        <group>[EffectRack1_EffectUnit1]</group>
+        <key>mix</key>
+        <status>0xB4</status>
+        <midino>0x22</midino>
+        <options><fourteen-bit-lsb/></options>
       </control>
     </controls>
     <outputs>
@@ -5734,166 +6172,6 @@
         <key>slip_enabled</key>
         <status>0x90</status>
         <midino>0x40</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 1 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_1_enabled</key>
-        <status>0x97</status>
-        <midino>0x00</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 1 hot cue 9 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_9_enabled</key>
-        <status>0x97</status>
-        <midino>0x08</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 2 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_2_enabled</key>
-        <status>0x97</status>
-        <midino>0x01</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 2 hot cue 10 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_10_enabled</key>
-        <status>0x97</status>
-        <midino>0x09</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 3 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_3_enabled</key>
-        <status>0x97</status>
-        <midino>0x02</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 3 hot cue 11 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_11_enabled</key>
-        <status>0x97</status>
-        <midino>0x0A</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 4 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_4_enabled</key>
-        <status>0x97</status>
-        <midino>0x03</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 4 hot cue 12 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_12_enabled</key>
-        <status>0x97</status>
-        <midino>0x0B</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 5 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_5_enabled</key>
-        <status>0x97</status>
-        <midino>0x04</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 5 hot cue 13 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_13_enabled</key>
-        <status>0x97</status>
-        <midino>0x0C</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 6 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_6_enabled</key>
-        <status>0x97</status>
-        <midino>0x05</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 6 hot cue 14 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_14_enabled</key>
-        <status>0x97</status>
-        <midino>0x0D</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 7 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_7_enabled</key>
-        <status>0x97</status>
-        <midino>0x06</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 7 hot cue 15 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_15_enabled</key>
-        <status>0x97</status>
-        <midino>0x0E</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 8 hot cue lamp -->
-        <group>[Channel1]</group>
-        <key>hotcue_8_enabled</key>
-        <status>0x97</status>
-        <midino>0x07</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 1 PAD 8 hot cue 16 lamp, page 2 -->
-        <group>[Channel1]</group>
-        <key>hotcue_16_enabled</key>
-        <status>0x97</status>
-        <midino>0x0F</midino>
         <on>0x7F</on>
         <off>0x00</off>
         <minimum>0.5</minimum>
@@ -5979,166 +6257,6 @@
         <off>0x00</off>
         <minimum>0.5</minimum>
       </output>
-      <output>
-        <!-- Deck 2 PAD 1 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_1_enabled</key>
-        <status>0x99</status>
-        <midino>0x00</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 1 hot cue 9 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_9_enabled</key>
-        <status>0x99</status>
-        <midino>0x08</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 2 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_2_enabled</key>
-        <status>0x99</status>
-        <midino>0x01</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 2 hot cue 10 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_10_enabled</key>
-        <status>0x99</status>
-        <midino>0x09</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 3 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_3_enabled</key>
-        <status>0x99</status>
-        <midino>0x02</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 3 hot cue 11 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_11_enabled</key>
-        <status>0x99</status>
-        <midino>0x0A</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 4 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_4_enabled</key>
-        <status>0x99</status>
-        <midino>0x03</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 4 hot cue 12 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_12_enabled</key>
-        <status>0x99</status>
-        <midino>0x0B</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 5 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_5_enabled</key>
-        <status>0x99</status>
-        <midino>0x04</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 5 hot cue 13 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_13_enabled</key>
-        <status>0x99</status>
-        <midino>0x0C</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 6 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_6_enabled</key>
-        <status>0x99</status>
-        <midino>0x05</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 6 hot cue 14 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_14_enabled</key>
-        <status>0x99</status>
-        <midino>0x0D</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 7 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_7_enabled</key>
-        <status>0x99</status>
-        <midino>0x06</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 7 hot cue 15 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_15_enabled</key>
-        <status>0x99</status>
-        <midino>0x0E</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 8 hot cue lamp -->
-        <group>[Channel2]</group>
-        <key>hotcue_8_enabled</key>
-        <status>0x99</status>
-        <midino>0x07</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 2 PAD 8 hot cue 16 lamp, page 2 -->
-        <group>[Channel2]</group>
-        <key>hotcue_16_enabled</key>
-        <status>0x99</status>
-        <midino>0x0F</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <!-- ============ DECK 3 LEDs ============ -->
       <output>
         <!-- Deck 3 PLAY lamp -->
@@ -6220,166 +6338,6 @@
         <off>0x00</off>
         <minimum>0.5</minimum>
       </output>
-      <output>
-        <!-- Deck 3 PAD 1 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_1_enabled</key>
-        <status>0x9B</status>
-        <midino>0x00</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 1 hot cue 9 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_9_enabled</key>
-        <status>0x9B</status>
-        <midino>0x08</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 2 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_2_enabled</key>
-        <status>0x9B</status>
-        <midino>0x01</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 2 hot cue 10 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_10_enabled</key>
-        <status>0x9B</status>
-        <midino>0x09</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 3 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_3_enabled</key>
-        <status>0x9B</status>
-        <midino>0x02</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 3 hot cue 11 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_11_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0A</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 4 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_4_enabled</key>
-        <status>0x9B</status>
-        <midino>0x03</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 4 hot cue 12 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_12_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0B</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 5 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_5_enabled</key>
-        <status>0x9B</status>
-        <midino>0x04</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 5 hot cue 13 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_13_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0C</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 6 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_6_enabled</key>
-        <status>0x9B</status>
-        <midino>0x05</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 6 hot cue 14 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_14_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0D</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 7 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_7_enabled</key>
-        <status>0x9B</status>
-        <midino>0x06</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 7 hot cue 15 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_15_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0E</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 8 hot cue lamp -->
-        <group>[Channel3]</group>
-        <key>hotcue_8_enabled</key>
-        <status>0x9B</status>
-        <midino>0x07</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 3 PAD 8 hot cue 16 lamp, page 2 -->
-        <group>[Channel3]</group>
-        <key>hotcue_16_enabled</key>
-        <status>0x9B</status>
-        <midino>0x0F</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
       <!-- ============ DECK 4 LEDs ============ -->
       <output>
         <!-- Deck 4 PLAY lamp -->
@@ -6457,166 +6415,6 @@
         <key>slip_enabled</key>
         <status>0x93</status>
         <midino>0x40</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 1 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_1_enabled</key>
-        <status>0x9D</status>
-        <midino>0x00</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 1 hot cue 9 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_9_enabled</key>
-        <status>0x9D</status>
-        <midino>0x08</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 2 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_2_enabled</key>
-        <status>0x9D</status>
-        <midino>0x01</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 2 hot cue 10 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_10_enabled</key>
-        <status>0x9D</status>
-        <midino>0x09</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 3 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_3_enabled</key>
-        <status>0x9D</status>
-        <midino>0x02</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 3 hot cue 11 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_11_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0A</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 4 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_4_enabled</key>
-        <status>0x9D</status>
-        <midino>0x03</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 4 hot cue 12 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_12_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0B</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 5 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_5_enabled</key>
-        <status>0x9D</status>
-        <midino>0x04</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 5 hot cue 13 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_13_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0C</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 6 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_6_enabled</key>
-        <status>0x9D</status>
-        <midino>0x05</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 6 hot cue 14 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_14_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0D</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 7 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_7_enabled</key>
-        <status>0x9D</status>
-        <midino>0x06</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 7 hot cue 15 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_15_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0E</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 8 hot cue lamp -->
-        <group>[Channel4]</group>
-        <key>hotcue_8_enabled</key>
-        <status>0x9D</status>
-        <midino>0x07</midino>
-        <on>0x7F</on>
-        <off>0x00</off>
-        <minimum>0.5</minimum>
-      </output>
-      <output>
-        <!-- Deck 4 PAD 8 hot cue 16 lamp, page 2 -->
-        <group>[Channel4]</group>
-        <key>hotcue_16_enabled</key>
-        <status>0x9D</status>
-        <midino>0x0F</midino>
         <on>0x7F</on>
         <off>0x00</off>
         <minimum>0.5</minimum>

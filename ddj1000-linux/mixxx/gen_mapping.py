@@ -228,11 +228,113 @@ MIXER_FADERS = [
 ]
 
 
+# --- DDJ1000Custom layer ---------------------------------------------------
+# ddj1000-custom.js (contributed by Jocelyn Silver, PR #2) takes over a set of
+# controls: rekordbox-style BEAT JUMP pages and pad colours, the Beat FX and
+# Color FX sections, the tempo fader catch, jog nudge while playing, headphone
+# mix and browse zoom. The base table above stays as it is; this layer swaps
+# the key on the addresses the script owns, adds the ones the base never bound
+# and drops the lamps the script paints itself.
+CUSTOM_FILE = "ddj1000-custom.js"
+CUSTOM_PREFIX = "DDJ1000Custom"
+
+
+def _custom_rebind() -> dict:
+    """(status, midino) -> (group or None to keep, key). All script bindings."""
+    t = {}
+    for deck in DECKS:
+        note_status = NOTE + deck - 1
+        cc_status = CC + deck - 1
+        pad_status = PAD_NOTE[deck]
+        # HOT CUE page 1 and both BEAT JUMP pages go through DDJ1000Custom.pad,
+        # which picks the action from the pad mode and page it tracks.
+        for pad in range(8):
+            t[(pad_status, PAD_MODE_BASE["hotcue"] + pad)] = (None, "pad")
+        for pad in range(16):
+            t[(pad_status, PAD_MODE_BASE["beatjump"] + pad)] = (None, "pad")
+        t[(note_status, 0x26)] = (None, "pageLeft")    # was jumpRangeDown
+        t[(note_status, 0x2E)] = (None, "pageRight")   # was jumpRangeUp
+        t[(note_status, 0x58)] = (None, "syncButton")
+        t[(note_status, 0x60)] = (None, "tempoRange")  # SHIFT + MASTER TEMPO
+        t[(cc_status, 0x00)] = (None, "tempoMsb")
+        t[(cc_status, 0x20)] = (None, "tempoLsb")
+        t[(cc_status, 0x21)] = (None, "jogNudge")      # outer ring, playing
+    for midino in range(0x20, 0x2E):
+        t[(BEAT_FX_STATUS, midino)] = (FX_UNIT, "fxSelect")
+    t[(BEAT_FX_STATUS, 0x4A)] = (FX_UNIT, "fxBeat")
+    t[(BEAT_FX_STATUS, 0x4B)] = (FX_UNIT, "fxBeat")
+    for midino in range(0x10, 0x15):
+        t[(BEAT_FX_STATUS, midino)] = (FX_UNIT, "fxChannel")
+    for deck in DECKS:
+        t[(MIXER_CC, COLOR_FX_MSB[deck])] = (None, "colorKnobMsb")
+        t[(MIXER_CC, COLOR_FX_LSB[deck])] = (None, "colorKnobLsb")
+    t[(MIXER_CC, 0x08)] = (None, "masterLevelIgnore")
+    t[(MIXER_CC, 0x28)] = (None, "masterLevelIgnore")
+    t[(MIXER_CC, 0x0C)] = (None, "headMixMsb")
+    t[(MIXER_CC, 0x2C)] = (None, "headMixLsb")
+    t[(MIXER_CC, 0x40)] = (None, "browseTurn")
+    t[(MIXER_CC, 0x64)] = (None, "zoom")
+    t[(MIXER_NOTE, 0x41)] = (None, "deb_96_41")    # browse press, debounced
+    t[(MIXER_NOTE, 0x46)] = (None, "deb_96_46")    # LOAD deck 1, debounced
+    return t
+
+
+CUSTOM_REBIND = _custom_rebind()
+
+# Beat FX LEVEL/DEPTH drives the unit's dry/wet mix, not the super knob, as a
+# 14-bit pair (the base table binds only the MSB, so the LSB is added below).
+CUSTOM_PLAIN = {
+    (BEAT_FX_CC, 0x02): (FX_UNIT, "mix", ("fourteen-bit-msb",)),
+}
+
+
+def custom_extra() -> list:
+    """Addresses the base table never binds: (status, midino, group, key, comment)."""
+    out = []
+    for deck in DECKS:
+        g = f"[Channel{deck}]"
+        note_status = NOTE + deck - 1
+        for pad in range(8):
+            out.append((PAD_NOTE[deck] - 0x10, PAD_MODE_BASE["hotcue"] + pad, g, "pad",
+                        f"Deck {deck} PAD {pad + 1} hot cue release"))
+        out += [
+            (note_status, 0x1B, g, "hotcueMode", f"Deck {deck} HOT CUE mode"),
+            (note_status, 0x20, g, "beatJumpMode", f"Deck {deck} BEAT JUMP mode"),
+            (note_status, 0x24, g, "pageLeft", f"Deck {deck} PAD page left (second address)"),
+            (note_status, 0x2C, g, "pageRight", f"Deck {deck} PAD page right (second address)"),
+            (note_status, 0x3C, g, "deckActive", f"Deck {deck} DECK select"),
+        ]
+    out += [
+        (BEAT_FX_STATUS, 0x46, FX_UNIT, "fxOnOff", "BEAT FX ON/OFF press"),
+        (BEAT_FX_STATUS - 0x10, 0x46, FX_UNIT, "fxOnOff", "BEAT FX ON/OFF release"),
+        (BEAT_FX_STATUS, 0x15, FX_UNIT, "fxChannel", "BEAT FX channel select 0x15"),
+        (BEAT_FX_STATUS, 0x16, FX_UNIT, "fxChannel", "BEAT FX channel select 0x16"),
+        (MIXER_NOTE, 0x63, "[Master]", "masterCueButton", "MASTER CUE"),
+    ]
+    for midino in range(4):  # script maps the note: DUB ECHO, PITCH, NOISE, FILTER
+        out.append((MIXER_NOTE, midino, "[Master]", "colorFxButton", f"COLOR FX button {midino}"))
+    return out
+
+
+def custom_drops_output(group: str, key: str) -> bool:
+    """Lamps ddj1000-custom.js paints itself (pad colours, Beat FX)."""
+    return (key.startswith("hotcue_") and key.endswith("_enabled")) or group == FX_UNIT \
+        or group == FX_SLOT
+
+
 def el(tag: str, text) -> str:
     return f"<{tag}>{escape(str(text))}</{tag}>"
 
 
 def control(status: int, midino: int, group: str, key: str, comment: str, options=("normal",)) -> str:
+    if (status, midino) in CUSTOM_REBIND:
+        new_group, name = CUSTOM_REBIND[(status, midino)]
+        group = new_group or group
+        key = f"{CUSTOM_PREFIX}.{name}"
+        options = ("script-binding",)
+        comment += f" -> {CUSTOM_FILE}"
+    elif (status, midino) in CUSTOM_PLAIN:
+        group, key, options = CUSTOM_PLAIN[(status, midino)]
     opts = "".join(f"<{o}/>" for o in options)
     return f"""      <control>
         <!-- {escape(comment)} -->
@@ -246,6 +348,8 @@ def control(status: int, midino: int, group: str, key: str, comment: str, option
 
 
 def output(status: int, midino: int, group: str, key: str, comment: str, on=0x7F, off=0x00, minimum=0.5) -> str:
+    if custom_drops_output(group, key):
+        return ""
     return f"""      <output>
         <!-- {escape(comment)} -->
         <group>{group}</group>
@@ -472,6 +576,13 @@ def build_controls() -> str:
                            f"{SCRIPT_PREFIX}.loadDeck{deck}",
                            f"LOAD deck {deck}", ("script-binding",)))
 
+    out.append(f"      <!-- ============ {CUSTOM_FILE} ============ -->\n")
+    for status, midino, group, key, comment in custom_extra():
+        out.append(control(status, midino, group, f"{CUSTOM_PREFIX}.{key}", comment,
+                           ("script-binding",)))
+    out.append(control(BEAT_FX_CC, 0x22, FX_UNIT, "mix", "BEAT FX LEVEL/DEPTH LSB",
+                       ("fourteen-bit-lsb",)))
+
     return "".join(out)
 
 
@@ -524,6 +635,7 @@ def build_xml() -> str:
   <controller id="DDJ-1000">
     <scriptfiles>
       <file filename="{SCRIPT_FILE}" functionprefix="{SCRIPT_PREFIX}"/>
+      <file filename="{CUSTOM_FILE}" functionprefix="{CUSTOM_PREFIX}"/>
     </scriptfiles>
     <controls>
 {build_controls()}    </controls>
